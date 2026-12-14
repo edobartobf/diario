@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process'
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
@@ -24,6 +24,7 @@ describe('cifratura', () => {
     writeFileSync(join(cartella, 'da_js.bin'), await cifra(new TextEncoder().encode(testo), await importaPubblica(chiavi.pubblica)))
     execFileSync('python3', [join(__dirname, '../elaboratore/cripto.py'), '--prova', cartella])
     const risposta = await decifra(new Uint8Array(readFileSync(join(cartella, 'da_py.bin'))), await apriPrivata(chiavi, 'pw di prova'))
+    rmSync(cartella, { recursive: true })
     expect(new TextDecoder().decode(risposta)).toBe(`python ha letto: ${testo}`)
   })
 })
