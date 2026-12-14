@@ -1,0 +1,6 @@
+anthropic==2.6.0
+pydantic>=2.9,<3
+cryptography>=44
+faster-whisper>=1.1
+# PyAV 17+ non è compatibile con faster-whisper 1.2 (open() senza metadata_errors): provato il 14/12/2026
+av<17
