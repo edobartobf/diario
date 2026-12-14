@@ -72,7 +72,7 @@ def contesto(cartella: Path, privata, nota: dict) -> haiku.Contesto:
     return haiku.Contesto(
         giorno=nota["giorno"],
         libri=libri,
-        obiettivi=[{"id": e["id"], "testo": e["testo"]} for e in aperti if e["lista"] == "obiettivi"],
+        obiettivi=[e["testo"] for e in aperti if e["lista"] == "obiettivi"],
         da_fare=[e["testo"] for e in aperti if e["lista"] == "da_fare"],
         persone=sorted({e["per_chi"] for e in elementi if e.get("per_chi") and e["per_chi"] != "me"}),
         tag=sorted(tag),

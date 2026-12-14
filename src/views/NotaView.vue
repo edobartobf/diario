@@ -2,12 +2,13 @@
 import { computed, ref } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import Allegato from '../components/Allegato.vue'
-import ProposteLista from '../components/ProposteLista.vue'
 import Sblocca from '../components/Sblocca.vue'
 import { elimina, modifica, stato } from '../lib/archivio'
 import { giornoLungo, ora, tagDa } from '../lib/formato'
 import { libroDa } from '../lib/libri'
+import { aggiungi, NOMI_TIPO, proposteDi } from '../lib/proposte'
 import { aperto } from '../lib/sessione'
+import { cambiaTag, pulisciTag, tagDi } from '../lib/tag'
 
 const route = useRoute()
 const router = useRouter()
@@ -15,123 +16,103 @@ const id = computed(() => String(route.params.id))
 const nota = computed(() => stato.note[id.value])
 const el = computed(() => stato.elaborazioni[id.value])
 const libro = computed(() => libroDa(nota.value?.libro))
-const origine = computed(() => (nota.value?.origine ? stato.note[nota.value.origine] : undefined))
-const nate = computed(() => [
-  ...Object.values(stato.elementi).filter((e) => e.origine === id.value),
-  ...Object.values(stato.note).filter((n) => n.origine === id.value),
-])
+const testo = computed(() => nota.value?.testo || el.value?.testo_pulito || el.value?.trascrizione || '')
+const tag = computed(() => (nota.value ? tagDi(nota.value) : []))
+const proposte = computed(() => proposteDi(id.value))
 
 const inModifica = ref(false)
-const testo = ref('')
-const punto = ref('')
-const libroScelto = ref('')
+const bozza = ref('')
+const nuovoTag = ref('')
 const errore = ref('')
 const lavoro = ref(false)
 
-function modificaInizia() {
-  testo.value = nota.value.testo
-  punto.value = nota.value.punto ?? ''
-  libroScelto.value = nota.value.libro ?? ''
-  inModifica.value = true
-}
-async function salva() {
+async function esegui(f: () => Promise<void>) {
   lavoro.value = true
   errore.value = ''
   try {
-    const t = testo.value.trim()
-    await modifica('note', id.value, {
-      ...nota.value,
-      testo: t,
-      tag: tagDa(t),
-      libro: libroScelto.value || undefined,
-      punto: libroScelto.value && punto.value.trim() ? punto.value.trim() : undefined,
-    })
-    inModifica.value = false
+    await f()
   } catch (e) {
     errore.value = e instanceof Error ? e.message : String(e)
   } finally {
     lavoro.value = false
   }
 }
-async function cancella() {
-  if (!confirm('Eliminare questa nota, i suoi allegati e la trascrizione? Le voci già messe nelle liste restano.')) return
-  lavoro.value = true
-  try {
+function modificaInizia() {
+  bozza.value = testo.value
+  inModifica.value = true
+}
+const salva = () =>
+  esegui(async () => {
+    const t = bozza.value.trim()
+    await modifica('note', id.value, { ...nota.value, testo: t, tag: [...new Set([...nota.value.tag, ...tagDa(t)])] })
+    inModifica.value = false
+  })
+const togliTag = (t: string) => esegui(() => cambiaTag(nota.value, tag.value.filter((x) => x !== t)))
+const aggiungiTag = () =>
+  esegui(async () => {
+    const t = pulisciTag(nuovoTag.value)
+    if (t) await cambiaTag(nota.value, [...tag.value, t])
+    nuovoTag.value = ''
+  })
+const cancella = () =>
+  esegui(async () => {
+    if (!confirm('Eliminare questa nota con i suoi allegati? Le voci già nelle liste restano.')) return
     await elimina('note', id.value)
     router.back()
-  } catch (e) {
-    errore.value = e instanceof Error ? e.message : String(e)
-    lavoro.value = false
-  }
-}
+  })
 </script>
 
 <template>
+  <header class="testata">
+    <button class="semplice" style="text-decoration: none; font-weight: 800" @click="router.back()">‹ Indietro</button>
+  </header>
   <Sblocca v-if="!aperto" />
-  <p v-else-if="!nota" class="vuoto tenue">Nota non trovata (forse non è ancora arrivata: aggiorna tra poco).</p>
+  <p v-else-if="!nota" class="vuoto">Nota non trovata (forse non è ancora arrivata).</p>
   <template v-else>
-    <h1 class="giorno" style="margin-top: 4px">{{ giornoLungo(nota.giorno) }} · {{ ora(nota.creata_il) }}</h1>
-    <p v-if="libro" class="meta">
-      <RouterLink :to="`/libri/${libro.id}`">📖 {{ libro.titolo }}</RouterLink>
-      <span v-if="nota.punto">{{ nota.punto }}</span>
-    </p>
-
-    <div class="scheda-box">
-      <template v-if="inModifica">
-        <label for="testo">Testo</label>
-        <textarea id="testo" v-model="testo" rows="6"></textarea>
-        <label for="libro">Libro</label>
-        <select id="libro" v-model="libroScelto">
-          <option value="">Nessuno</option>
-          <option v-for="l in stato.libri" :key="l.id" :value="l.id">{{ l.titolo }}</option>
-        </select>
-        <template v-if="libroScelto">
-          <label for="punto">Dove nel libro</label>
-          <input id="punto" v-model="punto" placeholder="es. cap. 54" />
-        </template>
-        <div class="azioni">
-          <button class="secondario" @click="inModifica = false">Annulla</button>
-          <button :disabled="lavoro" @click="salva">Salva</button>
-        </div>
-      </template>
-      <template v-else>
-        <p v-if="nota.testo" class="testo-lungo">{{ nota.testo }}</p>
-        <p v-if="nota.link" class="spezza">🔗 <a :href="nota.link" target="_blank" rel="noopener">{{ nota.link }}</a></p>
-        <Allegato v-for="m in nota.media" :key="m.percorso" :media="m" />
-        <template v-if="el?.testo_pulito || el?.trascrizione">
-          <h2>Dal vocale</h2>
-          <p class="testo-lungo">{{ el.testo_pulito || el.trascrizione }}</p>
-          <details v-if="el.testo_pulito && el.trascrizione">
-            <summary class="tenue">Trascrizione originale</summary>
-            <p class="testo-lungo tenue">{{ el.trascrizione }}</p>
-          </details>
-        </template>
-        <p v-if="stato.inElaborazione.includes(nota.id)" class="messaggio ok">In elaborazione: trascrizione e proposte arrivano tra poco.</p>
-        <p v-if="el?.errore" class="messaggio avviso">{{ el.errore }}</p>
-        <div v-if="nota.tag.length || el?.tag.length" class="meta">
-          <span v-for="t in [...new Set([...nota.tag, ...(el?.tag ?? [])])]" :key="t">#{{ t }}</span>
-        </div>
-        <p v-if="origine" class="meta">
-          Nata da <RouterLink :to="`/note/${origine.id}`">una nota del {{ giornoLungo(origine.giorno) }}</RouterLink>
-        </p>
-      </template>
+    <h1 class="giorno grande" style="margin-top: 10px">
+      {{ giornoLungo(nota.giorno) }} <span class="tenue" style="font-size: 15px; font-weight: 600">{{ ora(nota.creata_il) }}</span>
+    </h1>
+    <div v-if="libro" class="chips" style="margin: 0 0 12px">
+      <RouterLink :to="`/libri/${libro.id}`" class="chip">
+        <img v-if="libro.copertina" :src="libro.copertina" alt="" class="mini-copertina" />{{ libro.titolo }}{{ nota.conclusiva ? ': cosa mi resta' : '' }}
+      </RouterLink>
     </div>
 
-    <ProposteLista :nota="nota.id" />
+    <Allegato v-for="m in nota.media" :key="m.percorso" :media="m" />
 
-    <template v-if="nate.length">
-      <h2>Da questa nota</h2>
-      <div class="scheda-box">
-        <p v-for="x in nate" :key="x.id">
-          <RouterLink :to="'lista' in x ? `/elementi/${x.id}` : `/note/${x.id}`">{{ 'lista' in x ? '☑️' : '📖' }} {{ x.testo }}</RouterLink>
-        </p>
+    <form v-if="inModifica" style="margin-top: 16px" @submit.prevent="salva">
+      <label for="testo" class="nascosto-a-vista">Testo</label>
+      <textarea id="testo" v-model="bozza" rows="8"></textarea>
+      <div style="display: flex; gap: 10px; margin-top: 10px">
+        <button type="button" @click="inModifica = false">Annulla</button>
+        <button type="submit" class="verde" style="flex: 1" :disabled="lavoro">Salva</button>
       </div>
-    </template>
+    </form>
+    <p v-else-if="testo" style="font-size: 17px; line-height: 1.6; font-weight: 500; margin-top: 16px; white-space: pre-wrap; overflow-wrap: anywhere" @click="modificaInizia">{{ testo }}</p>
+    <p v-else-if="stato.inElaborazione.includes(nota.id)" class="tenue" style="margin-top: 16px">Sto trascrivendo il vocale: il testo arriva tra poco.</p>
+    <p v-if="nota.link" style="margin-top: 10px; overflow-wrap: anywhere"><a :href="nota.link" target="_blank" rel="noopener">{{ nota.link }}</a></p>
+    <p v-if="el?.errore" class="tenue" style="margin-top: 10px; font-size: 14px">{{ el.errore }}</p>
 
-    <div v-if="!inModifica" class="azioni">
-      <button class="secondario" @click="modificaInizia">Modifica</button>
-      <button class="pericolo" :disabled="lavoro" @click="cancella">Elimina</button>
+    <div class="chips" style="margin-top: 16px; align-items: center">
+      <span v-for="t in tag" :key="t" class="chip">
+        <RouterLink :to="{ path: '/diario', query: { q: `#${t}` } }" style="text-decoration: none">#{{ t }}</RouterLink>
+        <button class="semplice" style="min-height: 0; padding: 0 2px; text-decoration: none" :aria-label="`Togli #${t}`" @click="togliTag(t)">×</button>
+      </span>
+      <form style="display: inline-flex" @submit.prevent="aggiungiTag">
+        <label for="tag" class="nascosto-a-vista">Nuovo tema</label>
+        <input id="tag" v-model="nuovoTag" placeholder="+ tema" autocomplete="off" enterkeyhint="done" style="width: 110px; padding: 4px 10px; font-size: 13px; border-width: 2px; border-radius: 8px" />
+      </form>
     </div>
-    <p v-if="errore" class="messaggio errore" role="alert">{{ errore }}</p>
+
+    <div v-for="p in proposte" :key="p.indice" class="idea">
+      <span>{{ NOMI_TIPO[p.proposta.tipo] }}: <b>{{ p.proposta.testo }}</b></span>
+      <button class="piccolo verde" :disabled="lavoro" @click="esegui(() => aggiungi(el!, p.indice))">Aggiungi</button>
+    </div>
+
+    <div v-if="!inModifica" style="display: flex; gap: 10px; margin-top: 26px">
+      <button class="piccolo" @click="modificaInizia">Modifica il testo</button>
+      <button class="piccolo" :disabled="lavoro" @click="cancella">Elimina</button>
+    </div>
+    <p v-if="errore" class="errore" role="alert" style="margin-top: 10px">{{ errore }}</p>
   </template>
 </template>

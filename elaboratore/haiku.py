@@ -17,13 +17,10 @@ class ErroreAnalisi(Exception):
 
 
 class PropostaH(BaseModel):
-    tipo: Literal["da_fare", "obiettivo", "regalo", "nota_libro"]
-    testo: str = Field(description="Breve. da_fare: azione all'infinito ('Chiamare il dentista'). obiettivo: 'Imparare la lingua dei segni'. regalo: la cosa ('Libro di fotografia'). nota_libro: il pensiero sul libro con le sue parole.")
+    tipo: Literal["da_fare", "obiettivo", "regalo"]
+    testo: str = Field(description="Breve. da_fare: azione all'infinito ('Chiamare il dentista'). obiettivo: 'Imparare la lingua dei segni'. regalo: la cosa ('Libro di fotografia').")
     per_chi: Optional[str] = Field(description="Solo regalo: il nome della persona come lo dice lui; 'me' se è una cosa che vorrebbe per sé. Altrimenti null.")
-    libro: Optional[str] = Field(description="Solo nota_libro: id del libro preso dall'elenco. Altrimenti null.")
-    punto: Optional[str] = Field(description="Solo nota_libro: dove nel libro, se lo dice ('cap. 54', 'p. 212'). Altrimenti null.")
     scadenza: Optional[str] = Field(description="Solo da_fare: data AAAA-MM-GG se dice entro quando ('venerdì', 'domani'), calcolata dal giorno della nota. Altrimenti null.")
-    obiettivo: Optional[str] = Field(description="Solo da_fare: id di un obiettivo aperto di cui questa azione è un passo. Altrimenti null.")
 
 
 class Analisi(BaseModel):
@@ -32,9 +29,9 @@ class Analisi(BaseModel):
     proposte: list[PropostaH]
 
 
-ISTRUZIONI = """Sei l'assistente del diario personale di Edoardo. Ricevi una sua nota: spesso è un vocale trascritto \
-automaticamente, un flusso libero di pensieri ("liberazione mentale"), a volte un testo scritto. Il diario è privato: \
-contiene anche sfoghi, tristezze e cattiverie, ed è giusto così.
+ISTRUZIONI = """Sei l'assistente del diario personale di Edoardo, che lo usa soprattutto per annotare pensieri sui libri che \
+legge, e poi per tutto il resto. Ricevi una sua nota: spesso è un vocale trascritto automaticamente, un flusso libero \
+di pensieri, a volte un testo scritto. Il diario è privato: contiene anche sfoghi, tristezze e cattiverie, ed è giusto così.
 
 Restituisci:
 
@@ -44,14 +41,13 @@ errori evidenti della trascrizione automatica, soprattutto nomi di persone e tit
 Non riassumere, non aggiungere niente, non addolcire le parole dure, non giudicare.
 
 2. proposte: le cose che vorrà ritrovare nelle sue liste. Una proposta per cosa, nell'ordine in cui le dice.
-- da_fare: azioni concrete e circoscritte (telefonare, comprare, prenotare, sistemare, scrivere a qualcuno). \
-Se un'azione è un passo verso uno degli obiettivi aperti, metti il suo id in "obiettivo".
+- da_fare: azioni concrete e circoscritte (telefonare, comprare, prenotare, sistemare, scrivere a qualcuno).
 - obiettivo: cose a lungo respiro, che non si fanno in un giorno: imparare, cambiare un'abitudine, un progetto \
 personale, un sogno. Non riproporre un obiettivo già aperto.
 - regalo: idee regalo per una persona (per_chi = il nome) o cose che vorrebbe per sé (per_chi = "me").
-- nota_libro: un pensiero su uno dei libri dell'elenco (libro = il suo id; punto = capitolo o pagina se li dice).
-Non proporre stati d'animo, sfoghi, ricordi o riflessioni generali: quelli restano nel diario e basta. Non proporre \
-cose già presenti tra i da fare aperti. Se non c'è niente da proporre, la lista è vuota: è il caso più comune.
+Non proporre stati d'animo, sfoghi, ricordi, riflessioni generali né pensieri sui libri: quelli restano nel diario e \
+basta. Non proporre cose già presenti tra i da fare aperti. Se non c'è niente da proporre, la lista è vuota: è il caso \
+più comune, soprattutto per le note sui libri.
 
 3. tag: da 0 a 3 temi della nota, una parola minuscola ciascuno (es. lavoro, famiglia, scout, salute, soldi, \
 lettura). Riusa i tag già in uso quando calzano."""
@@ -61,7 +57,7 @@ lettura). Riusa i tag già in uso quando calzano."""
 class Contesto:
     giorno: str
     libri: list[dict] = field(default_factory=list)
-    obiettivi: list[dict] = field(default_factory=list)
+    obiettivi: list[str] = field(default_factory=list)
     da_fare: list[str] = field(default_factory=list)
     persone: list[str] = field(default_factory=list)
     tag: list[str] = field(default_factory=list)
@@ -74,16 +70,16 @@ GIORNI = ["lunedì", "martedì", "mercoledì", "giovedì", "venerdì", "sabato",
 def _richiesta(testo: str, c: Contesto) -> str:
     giorno = dt.date.fromisoformat(c.giorno)
     righe = [f"Giorno della nota: {c.giorno}, {GIORNI[giorno.weekday()]}"]
-    righe.append("Libri (id | titolo | autore | scaffale):")
-    righe += [f"- {l['id']} | {l['titolo']} | {l.get('autore', '')} | {l['scaffale']}" for l in c.libri] or ["(nessuno)"]
-    righe.append("Obiettivi aperti (id | testo):")
-    righe += [f"- {o['id']} | {o['testo']}" for o in c.obiettivi] or ["(nessuno)"]
+    righe.append("Libri (servono per scrivere giusti titoli e nomi):")
+    righe += [f"- {l['titolo']}, {l.get('autore', '')}" for l in c.libri] or ["(nessuno)"]
+    righe.append("Obiettivi aperti:")
+    righe += [f"- {o}" for o in c.obiettivi] or ["(nessuno)"]
     righe.append("Da fare aperti:")
     righe += [f"- {t}" for t in c.da_fare] or ["(nessuno)"]
     righe.append(f"Persone dei regali: {', '.join(c.persone) or '(nessuna)'}")
     righe.append(f"Tag già in uso: {', '.join(c.tag) or '(nessuno)'}")
     if c.libro_nota:
-        righe.append(f"La nota è già collegata al libro «{c.libro_nota['titolo']}»: per questo libro non serve una nota_libro.")
+        righe.append(f"È una nota sul libro «{c.libro_nota['titolo']}» di {c.libro_nota.get('autore', '')}.")
     return "\n".join(righe) + f"\n\n<nota>\n{testo}\n</nota>"
 
 
@@ -116,26 +112,18 @@ def analizza(testo: str, contesto: Contesto, client: anthropic.Anthropic | None 
     if risposta.stop_reason == "max_tokens" or risposta.parsed_output is None:
         raise ErroreAnalisi("La nota è troppo lunga da analizzare tutta insieme: trascrizione salvata, proposte assenti.")
     a = risposta.parsed_output
-    correggi(a, contesto)
+    correggi(a)
     return a
 
 
-def correggi(a: Analisi, c: Contesto) -> None:
-    """Toglie i riferimenti inventati: id di libri e obiettivi che non esistono, date non valide."""
-    libri = {l["id"] for l in c.libri}
-    obiettivi = {o["id"] for o in c.obiettivi}
+def correggi(a: Analisi) -> None:
+    """Sistema quello che il modello a volte sbaglia: campi del tipo sbagliato, date non valide, tag sporchi."""
     for p in a.proposte:
         p.testo = p.testo.strip()
         if p.tipo != "regalo":
             p.per_chi = None
         elif not (p.per_chi or "").strip():
             p.per_chi = "me"
-        if p.tipo != "nota_libro" or p.libro not in libri:
-            p.libro = None
-        if p.tipo != "nota_libro":
-            p.punto = None
-        if p.tipo != "da_fare" or p.obiettivo not in obiettivi:
-            p.obiettivo = None
         try:
             if p.scadenza:
                 dt.date.fromisoformat(p.scadenza)
@@ -144,4 +132,4 @@ def correggi(a: Analisi, c: Contesto) -> None:
         if p.tipo != "da_fare":
             p.scadenza = None
     a.proposte = [p for p in a.proposte if p.testo]
-    a.tag = list(dict.fromkeys(t.strip().lstrip("#").lower() for t in a.tag if t.strip()))[:3]
+    a.tag = list(dict.fromkeys(t.strip().lstrip("#").lower().replace(" ", "-") for t in a.tag if t.strip()))[:3]

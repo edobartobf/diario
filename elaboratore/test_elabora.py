@@ -42,11 +42,11 @@ def test_trascrive_propone_e_toglie_dalla_coda(tmp_path, monkeypatch):
             testo_pulito="Devo chiamare il dentista entro venerdì.",
             tag=["#Salute", "salute"],
             proposte=[
-                haiku.PropostaH(tipo="da_fare", testo="Chiamare il dentista", per_chi="x", libro=None, punto=None, scadenza="2026-12-18", obiettivo="o1"),
-                haiku.PropostaH(tipo="nota_libro", testo="Bello", per_chi=None, libro="inventato", punto="cap. 3", scadenza="domani", obiettivo=None),
+                haiku.PropostaH(tipo="da_fare", testo="Chiamare il dentista", per_chi="x", scadenza="2026-12-18"),
+                haiku.PropostaH(tipo="regalo", testo="Libro di fotografia", per_chi=None, scadenza="domani"),
             ],
         )
-        haiku.correggi(a, contesto)
+        haiku.correggi(a)
         return a
 
     monkeypatch.setattr(haiku, "analizza", analizza)
@@ -56,9 +56,9 @@ def test_trascrive_propone_e_toglie_dalla_coda(tmp_path, monkeypatch):
     assert el["testo_pulito"] == "Devo chiamare il dentista entro venerdì."
     assert el["tag"] == ["salute"]
     p1, p2 = el["proposte"]
-    assert (p1["obiettivo"], p1["scadenza"], p1["per_chi"]) == ("o1", "2026-12-18", None)
-    assert (p2["libro"], p2["scadenza"]) == (None, None)  # libro inventato e data non valida tolti
-    assert visto["contesto"].obiettivi == [{"id": "o1", "testo": "Imparare la LIS"}]
+    assert (p1["scadenza"], p1["per_chi"]) == ("2026-12-18", None)
+    assert (p2["per_chi"], p2["scadenza"]) == ("me", None)  # regalo senza persona = per me; data tolta
+    assert visto["contesto"].obiettivi == ["Imparare la LIS"]
     assert not (tmp_path / "coda" / f"{id_nota}.json").exists()
     log = subprocess.run(["git", "-C", str(tmp_path), "log", "--format=%s"], capture_output=True, text=True).stdout
     assert log.split("\n")[:2] == ["Elaborazione", "Trascrizione"]

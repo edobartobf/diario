@@ -18,9 +18,11 @@ export interface Nota {
   media: Media[]
   /** id del libro, se la nota parla di un libro */
   libro?: string
-  /** dove nel libro: "cap. 54", "p. 212" */
-  punto?: string
+  /** "Cosa mi resta": il parere finale sul libro (ne vale l'ultima) */
+  conclusiva?: boolean
   tag: string[]
+  /** i tag sono stati rivisti a mano: quelli proposti da Haiku non si aggiungono più */
+  tag_rivisti?: boolean
   /** link condiviso da un'altra app */
   link?: string
   /** nota da cui è nata (accettando una proposta) */
@@ -40,23 +42,18 @@ export interface Elemento {
   scadenza?: string
   /** regali: per chi; "me" = cosa vorrei io */
   per_chi?: string
-  /** da fare: obiettivo di cui è un passo */
-  obiettivo?: string
   /** nota da cui è nato */
   origine?: string
   creato_il: string
 }
 
-export type TipoProposta = 'da_fare' | 'obiettivo' | 'regalo' | 'nota_libro'
+export type TipoProposta = 'da_fare' | 'obiettivo' | 'regalo'
 
 export interface Proposta {
   tipo: TipoProposta
   testo: string
   per_chi?: string | null
-  libro?: string | null
-  punto?: string | null
   scadenza?: string | null
-  obiettivo?: string | null
   /** deciso sul telefono */
   stato?: 'accettata' | 'scartata'
 }
@@ -72,14 +69,15 @@ export interface Elaborazione {
   errore?: string
 }
 
-/** libri.json (non cifrato: sono gli stessi dati pubblici di Goodreads) */
+/** libri.json (non cifrato: sono gli stessi dati di Goodreads). Solo i libri in lettura e quelli letti da quando c'è il diario. */
 export interface Libro {
   id: string
   titolo: string
   autore: string
-  scaffale: 'sto-leggendo' | 'da-leggere' | 'letto'
+  scaffale: 'sto-leggendo' | 'letto'
+  /** AAAA-MM-GG */
   letto_il?: string
-  voto?: number
+  /** id del libro su Goodreads: serve ad abbinarlo al feed */
   goodreads?: string
   copertina?: string
   aggiunto_il: string

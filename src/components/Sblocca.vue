@@ -23,15 +23,16 @@ async function invia() {
 </script>
 
 <template>
-  <form class="scheda-box" method="post" action="#" @submit.prevent="invia">
-    <h2>🔒 Diario chiuso</h2>
-    <p class="tenue">Per rileggere serve la password. Poi resta aperto finché lo usi, e si richiude dopo un'ora di pausa.</p>
+  <form class="pop" style="padding: 18px; margin-top: 22px" method="post" action="#" @submit.prevent="invia">
+    <h2 style="font-size: 24px; font-weight: 900">Il diario è chiuso</h2>
+    <p class="tenue" style="margin-top: 6px">Per rileggere serve la password. Scrivere e parlare puoi sempre, qui sotto.</p>
     <label for="utente" class="nascosto-a-vista">Utente</label>
     <input id="utente" name="username" class="nascosto-a-vista" autocomplete="username" value="diario" readonly tabindex="-1" spellcheck="false" />
     <label for="password">Password</label>
     <input id="password" v-model="password" name="password" type="password" autocomplete="current-password" enterkeyhint="done" required />
-    <p v-if="inProva" class="tenue">Modalità di prova: la password è «prova».</p>
-    <div class="azioni"><button type="submit" :disabled="lavoro">{{ lavoro ? 'Apro…' : 'Apri il diario' }}</button></div>
-    <p v-if="errore" class="messaggio errore" role="alert">{{ errore }}</p>
+    <p v-if="inProva" class="tenue" style="margin-top: 8px">Prova: la password è «prova».</p>
+    <button type="submit" class="verde" style="width: 100%; margin-top: 14px" :disabled="lavoro">{{ lavoro ? 'Apro…' : 'Apri il diario' }}</button>
+    <p class="tenue" style="font-size: 13px; margin-top: 10px">Resta aperto finché lo usi, si richiude dopo un'ora.</p>
+    <p v-if="errore" class="errore" role="alert" style="margin-top: 8px">{{ errore }}</p>
   </form>
 </template>

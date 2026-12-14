@@ -2,21 +2,29 @@
 
 Decisioni prese il 14/12/2026 con Edoardo. Stessa impostazione di Dispensa e Scontrini: tutto su GitHub, nessun server.
 
-## Cosa fa
-- **Oggi**: si apre sul registratore. Un tocco, si parla, «Fine e salva»: la nota va sul giorno. Si può anche scrivere
-  (`#parole` diventano tag), allegare foto, collegare un libro e il punto ("cap. 54").
-- **Elaborazione**: la Action trascrive i vocali (Whisper `large-v3-turbo`) e Claude Haiku 5.5 restituisce il testo
-  ripulito (stesse parole, senza intercalari), fino a 3 tag e le **proposte**: da fare, obiettivi, regali/desideri
-  (`per_chi`, "me" = per sé), note sui libri. Il vocale e la trascrizione restano sempre interi nel diario.
-- **Le proposte non si smistano da sole**: compaiono in «Da sistemare» su Oggi; Tieni/Scarta/Tieni tutte, con tipo,
-  testo e persona modificabili. Ogni voce ricorda la nota da cui è nata.
-- **Liste**: Da fare (con data), Obiettivi (con i loro passi concreti, che sono da fare collegati), Regali e desideri
-  (per persona). Poche e fisse; il resto lo fanno i tag e la ricerca.
-- **Diario**: cronologia per giorno e ricerca (testo, trascrizioni, tag, libri; senza accenti né maiuscole).
-- **Libri**: libri.json. Goodreads resta dove Edoardo segna le letture, ma non si legge in automatico: il feed RSS e
-  le pagine rispondono con una verifica anti-bot (provato il 14/12/2026 dalla VM). Lo storico arriva dall'export CSV,
-  i nuovi si aggiungono cercandoli (Open Library) o con «Condividi → Diario» dall'app Goodreads.
-- **Condividi** (Android): testo, link, foto e vocali (anche di WhatsApp) diventano una nota.
+## Cosa fa (rivisto il 14/12/2026)
+Prima di tutto è un posto per i pensieri sui **libri che sto leggendo**; poi anche un diario e qualche lista.
+Lo stato delle letture resta su Goodreads: qui non si segna niente due volte.
+
+- **Libri** (si apre qui): il libro che sto leggendo, grande, con le mie note dalla più recente. Se ne leggo più d'uno,
+  le copertine sono in fila in alto. La barra in fondo scrive, fotografa o registra un vocale su quel libro.
+  Niente capitoli né pagine: sono pensieri estemporanei, conta il giorno.
+- **Da Goodreads**: la Action `goodreads.yml` legge il feed RSS (segreto `GOODREADS_RSS`, il link di My Books con la
+  chiave) quattro volte al giorno. I libri «currently-reading» entrano in lettura, quelli che passano su «read»
+  diventano letti. I letti che il diario non conosce non si aggiungono: lo storico è su Goodreads.
+  Senza feed: «Condividi → Diario» dall'app Goodreads, oppure «Hai iniziato un altro libro?» e ricerca su Open Library;
+  in quel caso l'app chiede se gli altri libri in lettura sono finiti.
+- **Cosa mi resta**: per ogni libro finito, il parere finale (scritto o detto), che si rilegge al posto di tutte le
+  note. È una nota con `conclusiva: true`; vale l'ultima. Quando un libro risulta finito e ha delle note, l'app lo
+  chiede una volta («Dimmelo» / «Più tardi»).
+- **Hai letto**: solo i libri finiti su cui ho scritto qualcosa, ognuno con il suo «Cosa mi resta».
+- **Diario**: tutte le note per giorno (anche quelle sui libri, con la copertina piccola), ricerca per parole, libro o
+  `#tema`. I temi sono le `#parole` scritte più fino a 3 proposti da Haiku; si tolgono e aggiungono a mano nella nota.
+- **Liste**: Da fare, Obiettivi, Regali in una pagina. Haiku propone sotto la nota una riga con «Aggiungi»; se non la
+  aggiungo, dopo una settimana sparisce. Niente da sistemare a parte, niente smistamento automatico.
+- **Vocali**: Whisper li trascrive nella Action, Haiku ne fa un testo pulito con le mie parole (si corregge toccandolo).
+- **Stile**: «Pop» scuro (contorni spessi, ombre piene, font Archivo incluso nell'app), un solo accento verde.
+  Bozze delle alternative scartate in `bozze-design/` (non versionata).
 
 ## Cifratura
 - Ogni file ha una chiave AES-256-GCM nuova, cifrata con la chiave pubblica RSA-3072 (OAEP-SHA256) del diario.
@@ -65,11 +73,11 @@ Decisioni prese il 14/12/2026 con Edoardo. Stessa impostazione di Dispensa e Sco
 
 ## Formato dei dati (tutti cifrati, tranne libri.json, chiavi.json e coda/)
 Tipi in `src/lib/tipi.ts`.
-- `note/<id>.bin`: `{id, creata_il, giorno, testo, media: [{percorso, tipo: audio|foto, mime, durata}], libro, punto, tag, link, origine}`
-- `elementi/<id>.bin`: `{id, lista: da_fare|obiettivi|regali, testo, fatto, fatto_il, scadenza, per_chi, obiettivo, origine, creato_il}`
-- `elaborazioni/<id nota>.bin`: `{nota, elaborata_il, trascrizione, testo_pulito, tag, proposte: [{tipo, testo, per_chi, libro, punto, scadenza, obiettivo, stato}], errore}`
+- `note/<id>.bin`: `{id, creata_il, giorno, testo, media: [{percorso, tipo: audio|foto, mime, durata}], libro, conclusiva, tag, tag_rivisti, link, origine}`
+- `elementi/<id>.bin`: `{id, lista: da_fare|obiettivi|regali, testo, fatto, fatto_il, scadenza, per_chi, origine, creato_il}`
+- `elaborazioni/<id nota>.bin`: `{nota, elaborata_il, trascrizione, testo_pulito, tag, proposte: [{tipo: da_fare|obiettivo|regalo, testo, per_chi, scadenza, stato}], errore}`
 - `media/<id>.bin`: l'allegato cifrato (vocale webm/opus a 32 kbit/s, ~240 KB al minuto; foto JPEG ridotte a 2000 px).
-- `libri.json`: `{libri: [{id, titolo, autore, scaffale: sto-leggendo|da-leggere|letto, letto_il, voto, goodreads, copertina, aggiunto_il}]}`
+- `libri.json`: `{libri: [{id, titolo, autore, scaffale: sto-leggendo|letto, letto_il, goodreads, copertina, aggiunto_il}]}`
 
 ## Costi e limiti
 - Actions su repo privato, piano Free: ~2.000 minuti al mese, contati per minuto iniziato. Una nota scritta non installa
@@ -82,5 +90,6 @@ Tipi in `src/lib/tipi.ts`.
 - Repo dati: i vocali pesano ~240 KB al minuto; GitHub consiglia di restare sotto qualche GB.
 
 ## Non ancora fatto
-- Import dello storico da Goodreads (CSV), «chiedi al diario», promemoria (servirebbe un'app nativa), modifiche offline
-  di note già inviate, liste personalizzate.
+- Il feed di Goodreads non è ancora collegato (manca il link con la chiave) e non è stato provato con dati veri:
+  il formato del feed nel codice viene dalla documentazione e da un esempio scritto a mano.
+- «Chiedi al diario», promemoria (servirebbe un'app nativa), modifiche offline di note già inviate.

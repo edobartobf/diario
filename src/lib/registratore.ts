@@ -19,6 +19,8 @@ export interface Registrazione {
   annulla(): Promise<void>
   /** si esce dalla schermata: si ferma ma i pezzi restano, e al ritorno si offre di salvarla */
   interrompi(): void
+  /** volume della voce adesso, da 0 a 1 (per disegnare l'onda) */
+  livello(): number
 }
 
 export const registrazioneDisponibile = () => typeof MediaRecorder !== 'undefined' && !!navigator.mediaDevices?.getUserMedia
@@ -65,6 +67,30 @@ export async function registra(fineAutomatica: () => void): Promise<Registrazion
     flusso.getTracks().forEach((t) => t.stop())
   }
 
+  // volume per l'onda: se l'AudioContext non parte, l'onda resta piatta e la registrazione va avanti lo stesso
+  let analisi: AnalyserNode | null = null
+  let contesto: AudioContext | null = null
+  try {
+    contesto = new AudioContext()
+    analisi = contesto.createAnalyser()
+    analisi.fftSize = 512
+    contesto.createMediaStreamSource(flusso).connect(analisi)
+  } catch {
+    analisi = null
+  }
+  const campioni = new Uint8Array(512)
+  const livello = () => {
+    if (!analisi) return 0
+    analisi.getByteTimeDomainData(campioni)
+    let somma = 0
+    for (const c of campioni) somma += ((c - 128) / 128) ** 2
+    return Math.min(1, Math.sqrt(somma / campioni.length) * 4)
+  }
+  const chiudiConAudio = () => {
+    chiudi()
+    void contesto?.close().catch(() => {})
+  }
+
   rec.start(5000)
 
   return {
@@ -72,7 +98,7 @@ export async function registra(fineAutomatica: () => void): Promise<Registrazion
     ferma: () =>
       new Promise<Vocale>((ok) => {
         rec.onstop = () => {
-          chiudi()
+          chiudiConAudio()
           // la copia in IndexedDB resta finché la nota non è salvata (dimenticaRegistrazione)
           ok({ blob: new Blob(pezzi, { type: mime }), mime, durata: Math.round((Date.now() - inizio) / 1000) })
         }
@@ -80,14 +106,15 @@ export async function registra(fineAutomatica: () => void): Promise<Registrazion
       }),
     annulla: async () => {
       rec.ondataavailable = null
-      rec.onstop = chiudi
+      rec.onstop = chiudiConAudio
       rec.stop()
       await dimenticaRegistrazione()
     },
     interrompi: () => {
-      rec.onstop = chiudi
+      rec.onstop = chiudiConAudio
       rec.stop()
     },
+    livello,
   }
 }
 

@@ -13,7 +13,7 @@ onMounted(async () => {
   const { t, r } = route.query
   try {
     await collega(String(t ?? ''), typeof r === 'string' && r ? r : REPO_PREDEFINITO)
-    router.replace('/oggi')
+    router.replace('/libri')
   } catch (e) {
     errore.value = e instanceof Error ? e.message : String(e)
     router.replace({ path: '/impostazioni', query: { errore: errore.value } })

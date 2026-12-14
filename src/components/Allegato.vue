@@ -17,10 +17,10 @@ onMounted(async () => {
 </script>
 
 <template>
-  <p v-if="errore" class="tenue">{{ media.tipo === 'audio' ? '🎙' : '📷' }} {{ errore }}</p>
+  <p v-if="errore" class="tenue" style="margin-top: 8px">{{ errore }}</p>
   <template v-else-if="url">
     <audio v-if="media.tipo === 'audio'" controls preload="metadata" :src="url"></audio>
-    <img v-else class="foto-grande" :src="url" alt="Foto allegata" />
+    <img v-else class="foto-nota" :src="url" alt="Foto allegata" />
   </template>
-  <p v-else class="tenue">Carico l'allegato…</p>
+  <p v-else class="tenue" style="margin-top: 8px">Carico l'allegato…</p>
 </template>

@@ -1,0 +1,50 @@
+# Legge dal feed RSS di Goodreads cosa stai leggendo e cosa hai finito, e aggiorna libri.json.
+# Il codice sta nel repo pubblico dell'app: edobartobf/diario, elaboratore/goodreads.py (solo libreria standard).
+# Questo file va copiato nel repo dati in .github/workflows/goodreads.yml. Segreto: GOODREADS_RSS.
+name: Libri da Goodreads
+
+on:
+  schedule:
+    # quattro volte al giorno (UTC): mattina, pranzo, pomeriggio, sera
+    - cron: '23 5,11,16,20 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: goodreads
+  cancel-in-progress: false
+
+jobs:
+  libri:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: main
+
+      - name: Scarica il lettore del feed
+        uses: actions/checkout@v5
+        with:
+          repository: edobartobf/diario
+          path: .app
+          sparse-checkout: elaboratore
+
+      - name: Aggiorna libri.json
+        env:
+          GOODREADS_RSS: ${{ secrets.GOODREADS_RSS }}
+          RISULTATO: ${{ runner.temp }}/risultato.txt
+        run: |
+          echo ".app/" >> .git/info/exclude
+          python3 .app/elaboratore/goodreads.py libri.json
+          if git diff --quiet libri.json; then echo "Niente di nuovo"; exit 0; fi
+          git config user.name "Diario (Goodreads)"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -q -m "$(head -n 1 "$RISULTATO")" -m "$(tail -n +2 "$RISULTATO")" libri.json
+          for tentativo in 1 2 3 4 5; do
+            git pull --rebase -q && git push -q && exit 0
+            sleep $((tentativo * 3))
+          done
+          exit 1

@@ -10,7 +10,8 @@ const daGiorno = (g: string) => {
 /** "lunedì 14 dicembre" (con l'anno se non è quest'anno) */
 export function giornoLungo(g: string): string {
   const d = daGiorno(g)
-  return (d.getFullYear() === new Date().getFullYear() ? giornoLungoFmt : giornoAnnoFmt).format(d)
+  const s = (d.getFullYear() === new Date().getFullYear() ? giornoLungoFmt : giornoAnnoFmt).format(d)
+  return s[0].toUpperCase() + s.slice(1)
 }
 export const ora = (iso: string) => oraFmt.format(new Date(iso))
 export const durata = (s: number) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`

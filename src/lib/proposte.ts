@@ -1,55 +1,35 @@
-// Proposte di Haiku: tenerle le trasforma in voci delle liste (o in note sui libri), scartarle le toglie.
-// La decisione si segna prima nell'elaborazione (serve la rete), poi si crea la voce: così niente doppioni se manca la rete.
+// Proposte di Haiku (da fare, obiettivi, regali): sotto la nota, una riga con «Aggiungi».
+// Quelle non aggiunte spariscono dopo una settimana; la nota resta.
 import { crea, modifica, stato } from './archivio'
-import { giornoDi, nuovoId } from './id'
+import { nuovoId } from './id'
 import type { Elaborazione, Lista, Proposta, TipoProposta } from './tipi'
 
-export const NOMI_TIPO: Record<TipoProposta, string> = {
-  da_fare: 'Da fare',
-  obiettivo: 'Obiettivo',
-  regalo: 'Regalo o desiderio',
-  nota_libro: 'Nota su un libro',
-}
-const LISTA: Record<Exclude<TipoProposta, 'nota_libro'>, Lista> = { da_fare: 'da_fare', obiettivo: 'obiettivi', regalo: 'regali' }
+export const NOMI_TIPO: Record<TipoProposta, string> = { da_fare: 'Da fare', obiettivo: 'Obiettivo', regalo: 'Regalo' }
+const LISTA: Record<TipoProposta, Lista> = { da_fare: 'da_fare', obiettivo: 'obiettivi', regalo: 'regali' }
+const SETTIMANA = 7 * 24 * 3600 * 1000
 
-/** Proposte ancora da decidere, dalla più recente */
-export function proposteAperte(): { el: Elaborazione; indice: number; proposta: Proposta }[] {
-  return Object.values(stato.elaborazioni)
-    .sort((a, b) => b.nota.localeCompare(a.nota))
-    .flatMap((el) => el.proposte.map((proposta, indice) => ({ el, indice, proposta })).filter((x) => !x.proposta.stato))
+/** Proposte ancora da decidere di una nota (vuoto dopo una settimana) */
+export function proposteDi(idNota: string): { indice: number; proposta: Proposta }[] {
+  const el = stato.elaborazioni[idNota]
+  const nota = stato.note[idNota]
+  if (!el || !nota || Date.now() - Date.parse(nota.creata_il) > SETTIMANA) return []
+  return el.proposte.flatMap((proposta, indice) => (proposta.stato || !LISTA[proposta.tipo] ? [] : [{ indice, proposta }]))
 }
 
-export async function decidi(el: Elaborazione, decisioni: { indice: number; proposta: Proposta; tieni: boolean }[]): Promise<void> {
+/** La decisione si segna prima nell'elaborazione (serve la rete), poi si crea la voce: niente doppioni se manca la rete. */
+export async function aggiungi(el: Elaborazione, indice: number): Promise<void> {
+  const p = el.proposte[indice]
   const aggiornata: Elaborazione = JSON.parse(JSON.stringify(el))
-  for (const d of decisioni) aggiornata.proposte[d.indice] = { ...d.proposta, stato: d.tieni ? 'accettata' : 'scartata' }
+  aggiornata.proposte[indice] = { ...p, stato: 'accettata' }
   await modifica('elaborazioni', el.nota, aggiornata)
-  const ora = new Date().toISOString()
-  for (const { proposta: p, tieni } of decisioni) {
-    if (!tieni) continue
-    if (p.tipo === 'nota_libro') {
-      await crea('note', {
-        id: nuovoId(),
-        creata_il: ora,
-        giorno: stato.note[el.nota]?.giorno ?? giornoDi(),
-        testo: p.testo,
-        media: [],
-        libro: p.libro ?? undefined,
-        punto: p.punto ?? undefined,
-        tag: [],
-        origine: el.nota,
-      })
-    } else {
-      await crea('elementi', {
-        id: nuovoId(),
-        lista: LISTA[p.tipo],
-        testo: p.testo,
-        fatto: false,
-        scadenza: p.scadenza ?? undefined,
-        per_chi: p.tipo === 'regalo' ? (p.per_chi ?? undefined) : undefined,
-        obiettivo: p.tipo === 'da_fare' ? (p.obiettivo ?? undefined) : undefined,
-        origine: el.nota,
-        creato_il: ora,
-      })
-    }
-  }
+  await crea('elementi', {
+    id: nuovoId(),
+    lista: LISTA[p.tipo],
+    testo: p.testo,
+    fatto: false,
+    scadenza: p.tipo === 'da_fare' ? (p.scadenza ?? undefined) : undefined,
+    per_chi: p.tipo === 'regalo' ? (p.per_chi ?? 'me') : undefined,
+    origine: el.nota,
+    creato_il: new Date().toISOString(),
+  })
 }

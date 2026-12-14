@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, watch } from 'vue'
-import { RouterLink, RouterView } from 'vue-router'
+import { RouterView } from 'vue-router'
 import { aggiorna, caricaLocale, stato } from './lib/archivio'
 import { configurata, impostazioni } from './lib/impostazioni'
 import { riprendi } from './lib/sessione'
@@ -37,16 +37,7 @@ watch(
 </script>
 
 <template>
-  <div class="app">
-    <main class="contenuto">
-      <RouterView />
-    </main>
-    <nav class="barra" aria-label="Sezioni">
-      <RouterLink to="/oggi" class="scheda"><span class="icona" aria-hidden="true">✏️</span><span>Oggi</span></RouterLink>
-      <RouterLink to="/diario" class="scheda"><span class="icona" aria-hidden="true">📅</span><span>Diario</span></RouterLink>
-      <RouterLink to="/liste" class="scheda"><span class="icona" aria-hidden="true">☑️</span><span>Liste</span></RouterLink>
-      <RouterLink to="/libri" class="scheda"><span class="icona" aria-hidden="true">📚</span><span>Libri</span></RouterLink>
-      <RouterLink to="/impostazioni" class="scheda"><span class="icona" aria-hidden="true">⚙</span><span>Altro</span></RouterLink>
-    </nav>
-  </div>
+  <main class="app">
+    <RouterView />
+  </main>
 </template>
