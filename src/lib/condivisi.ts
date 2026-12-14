@@ -1,5 +1,5 @@
 // Contenuti ricevuti dal menu "Condividi" di Android, tenuti sul telefono finché non diventano una nota.
-import { del, get, set } from 'idb-keyval'
+import { createStore, del, get, set } from 'idb-keyval'
 import { nuovoId } from './id'
 
 export interface FileCondiviso {
@@ -16,16 +16,18 @@ export interface Condiviso {
   file: FileCondiviso[]
 }
 
+// archivio proprio: le altre app su edobartobf.github.io usano il database predefinito di idb-keyval
+const negozio = createStore('diario-condivisi', 'condivisi')
 const chiave = (id: string) => `condiviso:${id}`
 
 export async function salvaCondiviso(dati: Omit<Condiviso, 'id'>): Promise<string> {
   const id = nuovoId()
-  await set(chiave(id), { ...dati, id } satisfies Condiviso)
+  await set(chiave(id), { ...dati, id } satisfies Condiviso, negozio)
   return id
 }
 
-export const leggiCondiviso = (id: string) => get<Condiviso>(chiave(id))
-export const eliminaCondiviso = (id: string) => del(chiave(id))
+export const leggiCondiviso = (id: string) => get<Condiviso>(chiave(id), negozio)
+export const eliminaCondiviso = (id: string) => del(chiave(id), negozio)
 
 /** Le app mettono spesso il link dentro il testo: restituisce il primo link e il testo senza. */
 export function separaLink(url: string, testo: string): { url: string; testo: string } {

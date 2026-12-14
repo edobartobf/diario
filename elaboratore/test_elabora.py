@@ -78,3 +78,29 @@ def test_se_haiku_fallisce_la_trascrizione_resta(tmp_path, monkeypatch):
     assert el["trascrizione"] == "una giornata storta"
     assert el["proposte"] == [] and "Haiku" in el["errore"]
     assert not (tmp_path / "coda" / f"{id_nota}.json").exists()
+
+
+def test_serve_whisper_solo_con_vocali(tmp_path, monkeypatch):
+    privata, pem, id_nota = prepara(tmp_path)
+    monkeypatch.setenv("DIARIO_CHIAVE_PRIVATA", pem)
+    assert elabora.serve_whisper(tmp_path) is True
+    (tmp_path / "note" / f"{id_nota}.bin").write_bytes(cifra_json({"id": id_nota, "giorno": "2026-12-14", "testo": "ciao", "media": [], "tag": []}, privata.public_key()))
+    assert elabora.serve_whisper(tmp_path) is False
+
+
+def test_decifra_tutto(tmp_path, monkeypatch):
+    import decifra_tutto
+
+    chiavi, _ = crea_chiavi("pw", iterazioni=1000)
+    origine = tmp_path / "repo"
+    origine.mkdir()
+    pub = apri_privata(chiavi, "pw").public_key()
+    (origine / "chiavi.json").write_text(json.dumps(chiavi))
+    for c in ("note", "media", "elementi", "elaborazioni"):
+        (origine / c).mkdir()
+    (origine / "media" / "a1.bin").write_bytes(cifra(b"vocale", pub))
+    (origine / "note" / "n1.bin").write_bytes(cifra_json({"id": "n1", "testo": "ciao", "media": [{"percorso": "media/a1.bin", "tipo": "audio", "mime": "audio/webm;codecs=opus"}]}, pub))
+    monkeypatch.setattr("getpass.getpass", lambda prompt="": "pw")
+    decifra_tutto.main(origine, tmp_path / "chiaro")
+    assert json.loads((tmp_path / "chiaro" / "note" / "n1.json").read_text())["testo"] == "ciao"
+    assert (tmp_path / "chiaro" / "media" / "a1.webm").read_bytes() == b"vocale"

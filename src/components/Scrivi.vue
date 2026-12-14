@@ -24,6 +24,8 @@ const libroScelto = ref(props.libro ?? '')
 const punto = ref('')
 const foto = ref<{ blob: Blob; url: string }[]>([])
 const vocale = ref<Vocale | null>(props.iniziale?.vocale ?? null)
+/** il vocale viene dal registratore: a nota salvata si cancella la sua copia di sicurezza */
+let vocaleRegistrato = false
 const urlVocale = computed(() => (vocale.value ? URL.createObjectURL(vocale.value.blob) : ''))
 const interrotta = ref<Vocale | null>(null)
 
@@ -48,13 +50,25 @@ onMounted(async () => {
 })
 onBeforeUnmount(() => {
   clearInterval(orologio)
-  void rec.value?.annulla()
+  rec.value?.interrompi()
 })
 
 async function inizia() {
   errore.value = ''
   fatto.value = ''
+  // una registrazione rimasta a metà diventa una nota prima di cominciarne un'altra
+  const vecchia = interrotta.value ?? (await registrazioneInterrotta())
   interrotta.value = null
+  if (vecchia) {
+    try {
+      await salvaNota({ testo: '', foto: [], vocale: vecchia, libro: '', punto: '', link: '' })
+      await dimenticaRegistrazione()
+    } catch (e) {
+      errore.value = e instanceof Error ? e.message : String(e)
+      interrotta.value = vecchia
+      return
+    }
+  }
   try {
     rec.value = await registra(() => void fine())
   } catch (e) {
@@ -71,6 +85,7 @@ async function fine() {
   clearInterval(orologio)
   rec.value = null
   vocale.value = await r.ferma()
+  vocaleRegistrato = true
   await salva()
 }
 
@@ -96,32 +111,46 @@ async function sceltaFoto(ev: Event) {
 
 const bytes = async (b: Blob) => new Uint8Array(await b.arrayBuffer())
 
+interface Contenuto {
+  testo: string
+  foto: Blob[]
+  vocale: Vocale | null
+  libro: string
+  punto: string
+  link: string
+}
+
+/** Cifra e mette in coda d'invio la nota con i suoi allegati; se c'è da trascrivere o analizzare, la mette in coda per la Action. */
+async function salvaNota(c: Contenuto): Promise<string> {
+  const media: Media[] = []
+  if (c.vocale) media.push({ percorso: await creaMedia(await bytes(c.vocale.blob)), tipo: 'audio', mime: c.vocale.mime, durata: c.vocale.durata })
+  for (const f of c.foto) media.push({ percorso: await creaMedia(await bytes(f)), tipo: 'foto', mime: 'image/jpeg' })
+  const id = nuovoId()
+  const t = c.testo.trim()
+  await crea('note', {
+    id,
+    creata_il: new Date().toISOString(),
+    giorno: giornoDi(),
+    testo: t,
+    media,
+    libro: c.libro || undefined,
+    punto: c.libro && c.punto.trim() ? c.punto.trim() : undefined,
+    tag: tagDa(t),
+    link: c.link || undefined,
+  })
+  if (t || c.vocale) await daElaborare(id)
+  return id
+}
+
 async function salva() {
   if (vuota.value || salvando.value) return
   salvando.value = true
   errore.value = ''
   try {
-    const media: Media[] = []
-    if (vocale.value) {
-      media.push({ percorso: await creaMedia(await bytes(vocale.value.blob)), tipo: 'audio', mime: vocale.value.mime, durata: vocale.value.durata })
-    }
-    for (const f of foto.value) media.push({ percorso: await creaMedia(await bytes(f.blob)), tipo: 'foto', mime: 'image/jpeg' })
-    const id = nuovoId()
-    const t = testo.value.trim()
-    await crea('note', {
-      id,
-      creata_il: new Date().toISOString(),
-      giorno: giornoDi(),
-      testo: t,
-      media,
-      libro: libroScelto.value || undefined,
-      punto: libroScelto.value && punto.value.trim() ? punto.value.trim() : undefined,
-      tag: tagDa(t),
-      link: link.value || undefined,
-    })
-    // la Action trascrive i vocali e Haiku propone cosa tirarne fuori
-    if (t || vocale.value) await daElaborare(id)
-    await dimenticaRegistrazione()
+    const conVocale = !!vocale.value
+    const id = await salvaNota({ testo: testo.value, foto: foto.value.map((f) => f.blob), vocale: vocale.value, libro: libroScelto.value, punto: punto.value, link: link.value })
+    if (vocaleRegistrato) await dimenticaRegistrazione()
+    vocaleRegistrato = false
     for (const f of foto.value) URL.revokeObjectURL(f.url)
     testo.value = ''
     link.value = ''
@@ -129,7 +158,7 @@ async function salva() {
     foto.value = []
     vocale.value = null
     if (!props.libro) libroScelto.value = ''
-    fatto.value = media.some((m) => m.tipo === 'audio') ? '✓ Salvata: la trascrizione arriva tra qualche minuto' : '✓ Salvata'
+    fatto.value = conVocale ? '✓ Salvata: la trascrizione arriva tra qualche minuto' : '✓ Salvata'
     emit('salvata', id)
   } catch (e) {
     errore.value = e instanceof Error ? e.message : String(e)
@@ -141,6 +170,7 @@ async function salva() {
 async function recupera(tieni: boolean) {
   if (tieni) {
     vocale.value = interrotta.value
+    vocaleRegistrato = true
     interrotta.value = null
     await salva()
   } else {

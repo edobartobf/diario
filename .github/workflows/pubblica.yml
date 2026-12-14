@@ -25,6 +25,9 @@ jobs:
           cache: npm
       - run: npm ci
       # il test della cifratura fa decifrare a Python quello che cifra l'app
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
       - run: pip install cryptography
       - run: npm test
       - run: npm run build

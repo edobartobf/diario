@@ -9,4 +9,5 @@ Architettura, formato dei dati e scelte: [DECISIONI.md](DECISIONI.md).
 
 - `npm run dev` · `npm test` · `npm run build`. Ogni push su `main` pubblica su GitHub Pages.
 - In Altro → «Prova senza account» l'app gira senza GitHub (dati nel browser, in chiaro, password «prova», trascrizione finta).
-- `elaboratore/`: il codice della Action (Python). Test: `cd elaboratore && uv run --python 3.13 --with-requirements requirements.txt --with pytest pytest`.
+- `elaboratore/`: il codice della Action (Python). Test: `cd elaboratore && uv run --python 3.13 --with-requirements requirements.txt --with pytest pytest`
+  (Whisper è in `requirements-whisper.txt`, che la Action installa solo se in coda c'è un vocale).

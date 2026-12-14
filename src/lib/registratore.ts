@@ -17,6 +17,8 @@ export interface Registrazione {
   inizio: number
   ferma(): Promise<Vocale>
   annulla(): Promise<void>
+  /** si esce dalla schermata: si ferma ma i pezzi restano, e al ritorno si offre di salvarla */
+  interrompi(): void
 }
 
 export const registrazioneDisponibile = () => typeof MediaRecorder !== 'undefined' && !!navigator.mediaDevices?.getUserMedia
@@ -38,6 +40,7 @@ export async function registra(fineAutomatica: () => void): Promise<Registrazion
   const mime = rec.mimeType || mimeType || 'audio/webm'
   const pezzi: Blob[] = []
   const inizio = Date.now()
+  // chi chiama ha già salvato l'eventuale registrazione interrotta (Scrivi.vue)
   await clear(negozio).catch(() => {})
   await set('info', { mime, inizio }, negozio).catch(() => {})
 
@@ -76,9 +79,14 @@ export async function registra(fineAutomatica: () => void): Promise<Registrazion
         rec.stop()
       }),
     annulla: async () => {
+      rec.ondataavailable = null
       rec.onstop = chiudi
       rec.stop()
       await dimenticaRegistrazione()
+    },
+    interrompi: () => {
+      rec.onstop = chiudi
+      rec.stop()
     },
   }
 }

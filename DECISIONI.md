@@ -27,8 +27,15 @@ Decisioni prese il 14/12/2026 con Edoardo. Stessa impostazione di Dispensa e Sco
   sblocco è un vero form di login (`username` + `current-password`) così si compila da lì.
 - Il telefono fissa `chiavi.json` al momento del collegamento: se qualcuno lo cambia nel repo, il telefono continua a
   cifrare con la chiave vecchia.
-- **Cosa protegge**: i dati fermi su GitHub (account compromesso, token rubato, GitHub stesso). **Non** protegge da chi
-  ha il telefono sbloccato con il diario aperto. La Action e Anthropic vedono il testo in chiaro mentre lo elaborano.
+- **Cosa protegge**: chi ottiene il token del telefono (telefono perso senza diario aperto, token finito in giro) o
+  una copia del repo dati: vede solo file cifrati. **Non** protegge da:
+  - chi prende il controllo dell'account GitHub `edobartobf`: può cambiare il codice pubblico che la Action esegue con
+    la chiave privata (o GitHub stesso, che custodisce il segreto);
+  - chi ha il telefono sbloccato con il diario aperto;
+  - il codice delle altre app pubblicate su `edobartobf.github.io` (Dispensa, Scontrini, Watchlist): stessa origine,
+    quindi potrebbero leggere token e chiave aperta del Diario. Sono app nostre; se un giorno servisse separarle,
+    basta un dominio o un account GitHub dedicato.
+  - La Action e Anthropic vedono il testo in chiaro mentre lo elaborano.
 - La Action ha la chiave privata nel segreto `DIARIO_CHIAVE_PRIVATA`. Il token del telefono ha solo *Contents*: non
   può modificare i workflow (servirebbe il permesso *Workflows*), quindi non può farsi stampare il segreto.
 - I messaggi dei commit, i nomi dei file e i log della Action non contengono mai contenuti.
@@ -65,8 +72,12 @@ Tipi in `src/lib/tipi.ts`.
 - `libri.json`: `{libri: [{id, titolo, autore, scaffale: sto-leggendo|da-leggere|letto, letto_il, voto, goodreads, copertina, aggiunto_il}]}`
 
 ## Costi e limiti
-- Actions su repo privato, piano Free: ~2.000 minuti al mese. Una nota scritta: meno di un minuto; un vocale: da
-  misurare sul primo vero (Whisper su CPU, 4 core).
+- Actions su repo privato, piano Free: ~2.000 minuti al mese, contati per minuto iniziato. Una nota scritta non installa
+  Whisper (la Action prima guarda se in coda ci sono vocali). I tempi veri vanno misurati sui primi giri. Finita la quota,
+  le note restano «in elaborazione» finché il mese non riparte (o si rilancia la Action a mano).
+- Apertura del diario: si decifra ogni file (RSA-3072), ~0,5 ms a file su edo-dev, sul telefono di più. Con qualche
+  migliaio di file (un anno?) l'apertura arriva a diversi secondi: allora conviene una copia locale cifrata con una
+  chiave di sessione, senza cambiare il formato del repo.
 - Haiku 5.5: 0,10 $/M token in ingresso, 0,50 $/M in uscita: meno di un millesimo di euro a nota.
 - Repo dati: i vocali pesano ~240 KB al minuto; GitHub consiglia di restare sotto qualche GB.
 

@@ -142,6 +142,16 @@ def elabora_nota(cartella: Path, id_nota: str, privata) -> None:
     salva_commit(cartella, "Elaborazione")
 
 
+def serve_whisper(cartella: Path) -> bool:
+    """Se in coda c'è almeno un vocale: solo allora la Action installa Whisper e scarica il modello (minuti risparmiati)."""
+    privata = carica_privata(os.environ["DIARIO_CHIAVE_PRIVATA"])
+    for m in (cartella / "coda").glob("*.json"):
+        f = cartella / "note" / f"{m.stem}.bin"
+        if f.exists() and any(x["tipo"] == "audio" for x in decifra_json(f.read_bytes(), privata).get("media", [])):
+            return True
+    return False
+
+
 def main(cartella: Path) -> int:
     privata = carica_privata(os.environ["DIARIO_CHIAVE_PRIVATA"])
     marcatori = sorted((cartella / "coda").glob("*.json"))
@@ -158,4 +168,7 @@ def main(cartella: Path) -> int:
 
 
 if __name__ == "__main__":
+    if sys.argv[1:2] == ["--serve-whisper"]:
+        print("si" if serve_whisper(Path(sys.argv[2])) else "no")
+        sys.exit(0)
     sys.exit(main(Path(sys.argv[1] if len(sys.argv) > 1 else ".")))

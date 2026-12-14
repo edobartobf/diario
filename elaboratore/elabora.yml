@@ -38,11 +38,22 @@ jobs:
         with:
           python-version: '3.13'
           cache: pip
-          cache-dependency-path: .app/elaboratore/requirements.txt
+          cache-dependency-path: .app/elaboratore/requirements*.txt
 
       - run: pip install -r .app/elaboratore/requirements.txt
 
+      # Whisper (librerie e modello da 1,6 GB) solo se in coda c'è un vocale: le note scritte finiscono prima
+      - name: Ci sono vocali?
+        id: vocali
+        env:
+          DIARIO_CHIAVE_PRIVATA: ${{ secrets.DIARIO_CHIAVE_PRIVATA }}
+        run: echo "whisper=$(python .app/elaboratore/elabora.py --serve-whisper .)" >> "$GITHUB_OUTPUT"
+
+      - if: steps.vocali.outputs.whisper == 'si'
+        run: pip install -r .app/elaboratore/requirements-whisper.txt
+
       - name: Modello di Whisper (scaricato una volta, poi dalla cache)
+        if: steps.vocali.outputs.whisper == 'si'
         uses: actions/cache@v4
         with:
           path: ~/.cache/huggingface
