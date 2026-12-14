@@ -22,6 +22,7 @@ const proposte = computed(() => proposteDi(id.value))
 
 const inModifica = ref(false)
 const bozza = ref('')
+const bozzaLibro = ref('')
 const nuovoTag = ref('')
 const errore = ref('')
 const lavoro = ref(false)
@@ -39,12 +40,20 @@ async function esegui(f: () => Promise<void>) {
 }
 function modificaInizia() {
   bozza.value = testo.value
+  bozzaLibro.value = nota.value.libro ?? ''
   inModifica.value = true
 }
 const salva = () =>
   esegui(async () => {
     const t = bozza.value.trim()
-    await modifica('note', id.value, { ...nota.value, testo: t, tag: [...new Set([...nota.value.tag, ...tagDa(t)])] })
+    const libro = bozzaLibro.value || undefined
+    await modifica('note', id.value, {
+      ...nota.value,
+      testo: t,
+      tag: [...new Set([...nota.value.tag, ...tagDa(t)])],
+      libro,
+      conclusiva: libro ? nota.value.conclusiva : undefined,
+    })
     inModifica.value = false
   })
 const togliTag = (t: string) => esegui(() => cambiaTag(nota.value, tag.value.filter((x) => x !== t)))
@@ -83,6 +92,11 @@ const cancella = () =>
     <form v-if="inModifica" style="margin-top: 16px" @submit.prevent="salva">
       <label for="testo" class="nascosto-a-vista">Testo</label>
       <textarea id="testo" v-model="bozza" rows="8"></textarea>
+      <label for="libro-nota">Libro</label>
+      <select id="libro-nota" v-model="bozzaLibro">
+        <option value="">Nessuno: va nel diario</option>
+        <option v-for="l in stato.libri" :key="l.id" :value="l.id">{{ l.titolo }}</option>
+      </select>
       <div style="display: flex; gap: 10px; margin-top: 10px">
         <button type="button" @click="inModifica = false">Annulla</button>
         <button type="submit" class="verde" style="flex: 1" :disabled="lavoro">Salva</button>
@@ -110,7 +124,7 @@ const cancella = () =>
     </div>
 
     <div v-if="!inModifica" style="display: flex; gap: 10px; margin-top: 26px">
-      <button class="piccolo" @click="modificaInizia">Modifica il testo</button>
+      <button class="piccolo" @click="modificaInizia">Modifica</button>
       <button class="piccolo" :disabled="lavoro" @click="cancella">Elimina</button>
     </div>
     <p v-if="errore" class="errore" role="alert" style="margin-top: 10px">{{ errore }}</p>

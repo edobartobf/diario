@@ -1,11 +1,11 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { crea, creaMedia, daElaborare } from '../lib/archivio'
 import { durata, tagDa } from '../lib/formato'
 import { riduciFoto } from '../lib/foto'
 import { giornoDi, nuovoId } from '../lib/id'
 import { libroDa } from '../lib/libri'
-import { dimenticaRegistrazione, registra, registrazioneDisponibile, registrazioneInterrotta, type Registrazione, type Vocale } from '../lib/registratore'
+import { dimenticaRegistrazione, registra, registrazioneDisponibile, registrazioneInterrotta, type Destinazione, type Registrazione, type Vocale } from '../lib/registratore'
 import type { Media } from '../lib/tipi'
 
 // La barra in fondo: scrivi, fotografa, oppure tocca il pulsante verde e parla.
@@ -26,7 +26,8 @@ const foto = ref<{ blob: Blob; url: string }[]>([])
 const vocale = ref<Vocale | null>(props.iniziale?.vocale ?? null)
 /** il vocale viene dal registratore: a nota salvata si cancella la sua copia di sicurezza */
 let vocaleRegistrato = false
-const interrotta = ref<Vocale | null>(null)
+const interrotta = ref<(Vocale & Destinazione) | null>(null)
+const dialogo = ref<HTMLDialogElement | null>(null)
 const rec = ref<Registrazione | null>(null)
 const secondi = ref(0)
 const onda = ref<number[]>([])
@@ -56,7 +57,7 @@ async function inizia() {
   interrotta.value = null
   if (vecchia) {
     try {
-      await salvaNota({ testo: '', foto: [], vocale: vecchia, link: '' })
+      await salvaNota({ testo: '', foto: [], vocale: vecchia, link: '' }, vecchia)
       await dimenticaRegistrazione()
     } catch (e) {
       errore.value = e instanceof Error ? e.message : String(e)
@@ -65,7 +66,7 @@ async function inizia() {
     }
   }
   try {
-    rec.value = await registra(() => void fine())
+    rec.value = await registra(() => void fine(), { libro: props.libro, conclusiva: props.conclusiva })
   } catch (e) {
     errore.value = e instanceof Error ? e.message : String(e)
     return
@@ -81,6 +82,13 @@ async function inizia() {
 }
 defineExpose({ inizia })
 
+// la registrazione è un <dialog> modale: la pagina sotto non si tocca, e il gesto «indietro» la chiude salvandola
+watch(rec, async (r) => {
+  await nextTick()
+  if (r && !dialogo.value?.open) dialogo.value?.showModal()
+  if (!r && dialogo.value?.open) dialogo.value.close()
+})
+
 async function fine() {
   const r = rec.value
   if (!r) return
@@ -93,8 +101,9 @@ async function fine() {
 
 async function annulla() {
   clearInterval(orologio)
-  await rec.value?.annulla()
+  const r = rec.value
   rec.value = null
+  await r?.annulla()
 }
 
 async function aggiungiFoto(b: Blob) {
@@ -114,7 +123,7 @@ async function sceltaFoto(ev: Event) {
 const bytes = async (b: Blob) => new Uint8Array(await b.arrayBuffer())
 
 /** Cifra e mette in coda d'invio la nota con i suoi allegati; se c'è testo o un vocale, la Action la elabora. */
-async function salvaNota(c: { testo: string; foto: Blob[]; vocale: Vocale | null; link: string }): Promise<string> {
+async function salvaNota(c: { testo: string; foto: Blob[]; vocale: Vocale | null; link: string }, dove: Destinazione = props): Promise<string> {
   const media: Media[] = []
   if (c.vocale) media.push({ percorso: await creaMedia(await bytes(c.vocale.blob)), tipo: 'audio', mime: c.vocale.mime, durata: c.vocale.durata })
   for (const f of c.foto) media.push({ percorso: await creaMedia(await bytes(f)), tipo: 'foto', mime: 'image/jpeg' })
@@ -126,12 +135,13 @@ async function salvaNota(c: { testo: string; foto: Blob[]; vocale: Vocale | null
     giorno: giornoDi(),
     testo: t,
     media,
-    libro: props.libro || undefined,
-    conclusiva: props.conclusiva || undefined,
+    libro: dove.libro || undefined,
+    conclusiva: dove.conclusiva || undefined,
     tag: tagDa(t),
     link: c.link || undefined,
   })
-  if (t || c.vocale) await daElaborare(id)
+  // le note scritte sui libri non hanno niente da elaborare (né vocale né proposte): si risparmia un giro della Action
+  if (c.vocale || (t && !dove.libro)) await daElaborare(id)
   return id
 }
 
@@ -161,11 +171,18 @@ async function salva() {
 }
 
 async function recupera(tieni: boolean) {
-  if (tieni) {
-    vocale.value = interrotta.value
-    vocaleRegistrato = true
+  if (tieni && interrotta.value) {
+    const v = interrotta.value
     interrotta.value = null
-    await salva()
+    try {
+      // torna al libro (o al «Cosa mi resta») su cui stava registrando
+      await salvaNota({ testo: '', foto: [], vocale: v, link: '' }, v)
+      await dimenticaRegistrazione()
+      fatto.value = 'Salvata: il testo arriva tra qualche minuto'
+    } catch (e) {
+      errore.value = e instanceof Error ? e.message : String(e)
+      interrotta.value = v
+    }
   } else {
     interrotta.value = null
     await dimenticaRegistrazione()
@@ -206,8 +223,8 @@ async function recupera(tieni: boolean) {
     </div>
   </div>
 
-  <Teleport to="body">
-    <div v-if="rec" class="registrazione" role="dialog" aria-modal="true" aria-label="Registrazione in corso">
+  <dialog ref="dialogo" class="registrazione" aria-label="Registrazione in corso" @close="rec && fine()">
+    <template v-if="rec">
       <div class="su-cosa">
         <template v-if="libro">
           <img v-if="libro.copertina" :src="libro.copertina" alt="" class="copertina" style="width: 44px; height: 66px; box-shadow: 3px 3px 0 var(--ink)" />
@@ -223,6 +240,6 @@ async function recupera(tieni: boolean) {
         <button class="ferma" aria-label="Fine: salva il vocale" @click="fine"><i></i></button>
         <button class="semplice" @click="annulla">Annulla</button>
       </div>
-    </div>
-  </Teleport>
+    </template>
+  </dialog>
 </template>

@@ -46,8 +46,16 @@ def copertina(url: str) -> str | None:
     return re.sub(r"\._S[XY]\d+_(?=\.\w+$)", "", url)
 
 
+class FeedNonValido(Exception):
+    pass
+
+
 def voci(xml: bytes) -> list[dict]:
-    radice = ET.fromstring(xml)
+    try:
+        radice = ET.fromstring(xml)
+    except ET.ParseError as e:
+        # Goodreads a volte risponde con una pagina di verifica anti-bot (202, corpo vuoto o HTML)
+        raise FeedNonValido("risposta che non è un feed") from e
     risultato = []
     for item in radice.iter("item"):
         testo = lambda tag: (item.findtext(tag) or "").strip()
@@ -78,9 +86,14 @@ def nuovo_id() -> str:
     return f"{b36}-{''.join(random.choices(cifre, k=4))}"
 
 
+def titolo_base(t: str) -> str:
+    """«Howling Dark (The Sun Eater, #2)» e «Howling Dark» sono lo stesso libro: senza serie, minuscolo."""
+    return re.sub(r"\s*\([^()]*\)\s*$", "", t).strip().lower()
+
+
 def trova(libri: list[dict], v: dict) -> dict | None:
     return next(
-        (l for l in libri if l.get("goodreads") == v["goodreads"] or l["titolo"].strip().lower() == v["titolo"].lower()),
+        (l for l in libri if l.get("goodreads") == v["goodreads"] or titolo_base(l["titolo"]) == titolo_base(v["titolo"])),
         None,
     )
 
@@ -118,8 +131,13 @@ def main(percorso: Path) -> None:
     if not feed:
         print("GOODREADS_RSS non impostato: niente da fare")
         return
-    leggendo = voci(scarica(url_scaffale(feed, "currently-reading")))
-    letti = voci(scarica(url_scaffale(feed, "read")))
+    try:
+        leggendo = voci(scarica(url_scaffale(feed, "currently-reading")))
+        letti = voci(scarica(url_scaffale(feed, "read")))
+    except (OSError, FeedNonValido) as e:
+        # niente da cambiare: si riprova al prossimo giro (gli errori HTTP sono OSError)
+        print(f"Feed di Goodreads non leggibile ora: {type(e).__name__}: {e}")
+        return
     dati = json.loads(percorso.read_text()) if percorso.exists() else {"libri": []}
     cambi = aggiorna(dati["libri"], leggendo, letti, dt.date.today().isoformat())
     print(f"In lettura su Goodreads: {len(leggendo)}. Cambi: {len(cambi)}")

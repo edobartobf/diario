@@ -11,7 +11,12 @@ import type { Libro } from '../lib/tipi'
 const route = useRoute()
 const router = useRouter()
 const leggendo = computed(inLettura)
-const scelto = computed(() => leggendo.value.find((l) => l.id === route.query.l) ?? leggendo.value[0])
+// il libro aperto l'ultima volta resta quello predefinito
+const ULTIMO = 'diario:libro'
+const scelto = computed(
+  () => leggendo.value.find((l) => l.id === route.query.l) ?? leggendo.value.find((l) => l.id === localStorage.getItem(ULTIMO)) ?? leggendo.value[0],
+)
+watch(scelto, (l) => l && localStorage.setItem(ULTIMO, l.id), { immediate: true })
 
 // --- un libro nuovo, se non arriva da Goodreads ---
 const cercando = ref(false)
@@ -45,9 +50,13 @@ const altri = computed(() => (route.query.nuovo ? leggendo.value.filter((l) => l
 const PIU_TARDI = 'diario:piu-tardi'
 const rimandati = (): string[] => JSON.parse(localStorage.getItem(PIU_TARDI) ?? '[]')
 const daChiedere = ref<Libro | undefined>()
+/** cosa sta chiedendo il foglio aperto */
+let modo: 'altri' | 'resta' | null = null
 function controllaFoglio() {
+  if (foglio.value?.open) return
   daChiedere.value = aperto.value ? daConcludere().find((l) => !rimandati().includes(l.id)) : undefined
-  if ((altri.value.length || daChiedere.value) && !foglio.value?.open) foglio.value?.showModal()
+  modo = altri.value.length ? 'altri' : daChiedere.value ? 'resta' : null
+  if (modo) foglio.value?.showModal()
 }
 onMounted(controllaFoglio)
 watch([aperto, () => route.query.nuovo, () => daConcludere().length], controllaFoglio)
@@ -58,16 +67,31 @@ async function finito(l: Libro) {
   if (!altri.value.length) ancora()
 }
 function ancora() {
-  router.replace({ query: { l: scelto.value?.id } })
   foglio.value?.close()
 }
 function dimmelo(l: Libro) {
+  scelta = true
   foglio.value?.close()
   router.push({ path: `/libri/${l.id}`, query: { resta: 'voce' } })
 }
 function piuTardi(l: Libro) {
-  localStorage.setItem(PIU_TARDI, JSON.stringify([...rimandati(), l.id]))
+  scelta = true
+  if (!rimandati().includes(l.id)) localStorage.setItem(PIU_TARDI, JSON.stringify([...rimandati(), l.id]))
   foglio.value?.close()
+}
+// chiuso con «indietro» o Esc, senza scegliere: vale come «Lo leggo ancora» o «Più tardi»
+let scelta = false
+async function chiuso() {
+  const era = modo
+  modo = null
+  if (era === 'altri') {
+    if (route.query.nuovo) await router.replace({ query: { l: scelto.value?.id } })
+    // finito un libro, ora si può chiedere cosa ne resta
+    controllaFoglio()
+  } else if (era === 'resta' && daChiedere.value && !scelta && !rimandati().includes(daChiedere.value.id)) {
+    piuTardi(daChiedere.value)
+  }
+  scelta = false
 }
 </script>
 
@@ -101,9 +125,9 @@ function piuTardi(l: Libro) {
     <p v-if="scelto" style="margin-top: 10px"><button class="semplice" @click="cercando = false">Lascia perdere</button></p>
   </section>
 
-  <dialog ref="foglio" class="foglio" @close="router.currentRoute.value.query.nuovo && ancora()">
+  <dialog ref="foglio" class="foglio" aria-labelledby="titolo-foglio" @close="chiuso">
     <div v-if="altri.length">
-      <p style="font-size: 18px; font-weight: 800; line-height: 1.3">Hai iniziato «{{ scelto?.titolo }}». E gli altri?</p>
+      <h1 id="titolo-foglio" style="font-size: 18px; font-weight: 800; line-height: 1.3">Hai iniziato «{{ scelto?.titolo }}». E gli altri?</h1>
       <div v-for="l in altri" :key="l.id" style="margin-top: 16px">
         <p style="font-weight: 800">{{ l.titolo }}</p>
         <div style="display: flex; gap: 10px; margin-top: 8px">
@@ -115,10 +139,10 @@ function piuTardi(l: Libro) {
     <div v-else-if="daChiedere">
       <div style="display: flex; gap: 14px; align-items: center">
         <Copertina :libro="daChiedere" :larghezza="52" style="box-shadow: 3px 3px 0 var(--ink)" />
-        <p style="font-size: 18px; font-weight: 800; line-height: 1.3">Hai finito «{{ daChiedere.titolo }}». Cosa ti resta?</p>
+        <h1 id="titolo-foglio" style="font-size: 18px; font-weight: 800; line-height: 1.3">Hai finito «{{ daChiedere.titolo }}». Cosa ti resta?</h1>
       </div>
       <div style="display: flex; gap: 10px; margin-top: 18px">
-        <button class="verde" style="flex: 1" @click="dimmelo(daChiedere)">Dimmelo</button>
+        <button class="verde" style="flex: 1" autofocus @click="dimmelo(daChiedere)">Dimmelo</button>
         <button style="flex: 1" @click="piuTardi(daChiedere)">Più tardi</button>
       </div>
     </div>

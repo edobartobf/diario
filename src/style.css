@@ -635,13 +635,15 @@ audio {
 }
 
 /* --- registrazione a tutto schermo --- */
-.registrazione {
-  position: fixed;
-  inset: 0;
-  z-index: 50;
+dialog.registrazione {
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  border: 0;
   background: var(--verde);
   color: var(--su-verde);
-  display: flex;
   flex-direction: column;
   padding: calc(48px + env(safe-area-inset-top)) 22px calc(48px + env(safe-area-inset-bottom));
 }
@@ -706,6 +708,19 @@ audio {
   font-size: 16px;
 }
 
+dialog.registrazione[open] {
+  display: flex;
+}
+
+dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
 /* --- foglio dal basso (libro finito) --- */
 dialog.foglio {
   margin: auto 0 0;
@@ -730,7 +745,7 @@ dialog.foglio > div {
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .registrazione {
+  dialog.registrazione[open] {
     animation: entra 0.18s ease-out;
   }
   @keyframes entra {

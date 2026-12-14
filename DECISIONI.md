@@ -10,7 +10,7 @@ Lo stato delle letture resta su Goodreads: qui non si segna niente due volte.
   le copertine sono in fila in alto. La barra in fondo scrive, fotografa o registra un vocale su quel libro.
   Niente capitoli né pagine: sono pensieri estemporanei, conta il giorno.
 - **Da Goodreads**: la Action `goodreads.yml` legge il feed RSS (segreto `GOODREADS_RSS`, il link di My Books con la
-  chiave) quattro volte al giorno. I libri «currently-reading» entrano in lettura, quelli che passano su «read»
+  chiave). Per ora si lancia a mano; il giro automatico (quattro volte al giorno) si attiva quando il feed funziona da GitHub. I libri «currently-reading» entrano in lettura, quelli che passano su «read»
   diventano letti. I letti che il diario non conosce non si aggiungono: lo storico è su Goodreads.
   Senza feed: «Condividi → Diario» dall'app Goodreads, oppure «Hai iniziato un altro libro?» e ricerca su Open Library;
   in quel caso l'app chiede se gli altri libri in lettura sono finiti.

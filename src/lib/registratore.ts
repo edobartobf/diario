@@ -13,6 +13,12 @@ export interface Vocale {
   durata: number
 }
 
+/** dove va la nota: si salva con i pezzi, così una registrazione interrotta torna al suo posto */
+export interface Destinazione {
+  libro?: string
+  conclusiva?: boolean
+}
+
 export interface Registrazione {
   inizio: number
   ferma(): Promise<Vocale>
@@ -30,7 +36,7 @@ function formato(): string {
   return ''
 }
 
-export async function registra(fineAutomatica: () => void): Promise<Registrazione> {
+export async function registra(fineAutomatica: () => void, destinazione: Destinazione = {}): Promise<Registrazione> {
   let flusso: MediaStream
   try {
     flusso = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } })
@@ -44,7 +50,7 @@ export async function registra(fineAutomatica: () => void): Promise<Registrazion
   const inizio = Date.now()
   // chi chiama ha già salvato l'eventuale registrazione interrotta (Scrivi.vue)
   await clear(negozio).catch(() => {})
-  await set('info', { mime, inizio }, negozio).catch(() => {})
+  await set('info', { mime, inizio, ...destinazione }, negozio).catch(() => {})
 
   rec.ondataavailable = (e) => {
     if (!e.data.size) return
@@ -119,14 +125,14 @@ export async function registra(fineAutomatica: () => void): Promise<Registrazion
 }
 
 /** Registrazione rimasta a metà (app chiusa mentre registrava) */
-export async function registrazioneInterrotta(): Promise<Vocale | null> {
+export async function registrazioneInterrotta(): Promise<(Vocale & Destinazione) | null> {
   try {
     const tutte = await entries<string, unknown>(negozio)
-    const info = tutte.find(([k]) => k === 'info')?.[1] as { mime: string; inizio: number } | undefined
+    const info = tutte.find(([k]) => k === 'info')?.[1] as ({ mime: string; inizio: number } & Destinazione) | undefined
     const pezzi = tutte.filter(([k]) => k.startsWith('pezzo-')).map(([, v]) => v as Blob)
     if (!info || !pezzi.length) return null
     // durata stimata: 5 secondi per pezzo
-    return { blob: new Blob(pezzi, { type: info.mime }), mime: info.mime, durata: pezzi.length * 5 }
+    return { blob: new Blob(pezzi, { type: info.mime }), mime: info.mime, durata: pezzi.length * 5, libro: info.libro, conclusiva: info.conclusiva }
   } catch {
     return null
   }

@@ -4,9 +4,10 @@
 name: Libri da Goodreads
 
 on:
-  schedule:
-    # quattro volte al giorno (UTC): mattina, pranzo, pomeriggio, sera
-    - cron: '23 5,11,16,20 * * *'
+  # Per ora solo a mano (Actions → Libri da Goodreads → Run workflow). Quando il feed funziona davvero da GitHub,
+  # si attiva il giro automatico togliendo il commento qui sotto (quattro volte al giorno, UTC; ~120 minuti al mese).
+  # schedule:
+  #   - cron: '23 5,11,16,20 * * *'
   workflow_dispatch:
 
 permissions:

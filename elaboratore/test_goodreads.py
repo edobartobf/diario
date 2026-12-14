@@ -37,3 +37,12 @@ def test_aggiorna_inizia_e_finisce():
 def test_url_scaffale():
     u = goodreads.url_scaffale("https://www.goodreads.com/review/list_rss/1?key=abc&shelf=%23ALL%23", "read")
     assert "key=abc" in u and "shelf=read" in u and "per_page=100" in u
+
+
+def test_titolo_con_serie_e_risposta_non_valida():
+    libri = [{"id": "x", "titolo": "Howling Dark", "autore": "Ruocchio", "scaffale": "sto-leggendo", "aggiunto_il": "x"}]
+    goodreads.aggiorna(libri, goodreads.voci(FEED), [], "2026-12-14")
+    assert len([l for l in libri if goodreads.titolo_base(l["titolo"]) == "howling dark"]) == 1
+    import pytest
+    with pytest.raises(goodreads.FeedNonValido):
+        goodreads.voci(b"")
