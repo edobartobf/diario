@@ -9,11 +9,11 @@ Lo stato delle letture resta su Goodreads: qui non si segna niente due volte.
 - **Libri** (si apre qui): il libro che sto leggendo, grande, con le mie note dalla più recente. Se ne leggo più d'uno,
   le copertine sono in fila in alto. La barra in fondo scrive, fotografa o registra un vocale su quel libro.
   Niente capitoli né pagine: sono pensieri estemporanei, conta il giorno.
-- **Da Goodreads**: la Action `goodreads.yml` legge il feed RSS (segreto `GOODREADS_RSS`, il link di My Books con la
-  chiave). Per ora si lancia a mano; il giro automatico (quattro volte al giorno) si attiva quando il feed funziona da GitHub. I libri «currently-reading» entrano in lettura, quelli che passano su «read»
-  diventano letti. I letti che il diario non conosce non si aggiungono: lo storico è su Goodreads.
-  Senza feed: «Condividi → Diario» dall'app Goodreads, oppure «Hai iniziato un altro libro?» e ricerca su Open Library;
-  in quel caso l'app chiede se gli altri libri in lettura sono finiti.
+- **Da Goodreads**: niente lettura automatica. Goodreads ha chiuso i feed RSS a ottobre 2026 (avviso in
+  goodreads.com/blog/show/20-more-rss-feeds) e le pagine rispondono con una verifica anti-bot. Quando inizio un libro:
+  «Condividi → Diario» dall'app Goodreads (serve il Diario installato da Chrome), oppure «Hai iniziato un altro
+  libro?» e ricerca su Open Library. Se stavo leggendo altro, l'app chiede se l'ho finito. In più «L'ho finito» sulla
+  pagina del libro, e «Lo sto ancora leggendo» per rimediare.
 - **Cosa mi resta**: per ogni libro finito, il parere finale (scritto o detto), che si rilegge al posto di tutte le
   note. È una nota con `conclusiva: true`; vale l'ultima. Quando un libro risulta finito e ha delle note, l'app lo
   chiede una volta («Dimmelo» / «Più tardi»).
@@ -90,6 +90,5 @@ Tipi in `src/lib/tipi.ts`.
 - Repo dati: i vocali pesano ~240 KB al minuto; GitHub consiglia di restare sotto qualche GB.
 
 ## Non ancora fatto
-- Il feed di Goodreads non è ancora collegato (manca il link con la chiave) e non è stato provato con dati veri:
-  il formato del feed nel codice viene dalla documentazione e da un esempio scritto a mano.
+- Il testo che l'app Goodreads condivide non è stato visto dal vero: `libroGoodreads` lo interpreta a intuito.
 - «Chiedi al diario», promemoria (servirebbe un'app nativa), modifiche offline di note già inviate.

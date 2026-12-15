@@ -1,5 +1,5 @@
-// Libri: libri.json (non cifrato). Quello che stai leggendo arriva dal feed di Goodreads (Action goodreads.yml)
-// oppure da «Condividi → Diario» nell'app Goodreads; in alternativa si cerca su Open Library.
+// Libri: libri.json (non cifrato). Il libro nuovo arriva da «Condividi → Diario» nell'app Goodreads, oppure si cerca
+// su Open Library. Goodreads non ha più i feed RSS (chiusi a ottobre 2026): niente lettura automatica.
 import { cambiaLibri, stato } from './archivio'
 import { nuovoId } from './id'
 import type { Libro, Nota } from './tipi'
@@ -84,5 +84,5 @@ export const letti = () =>
     .filter((l) => l.scaffale === 'letto' && Object.values(stato.note).some((n) => n.libro === l.id))
     .sort((a, b) => (b.letto_il ?? '').localeCompare(a.letto_il ?? ''))
 
-/** Finiti (anche da Goodreads) senza «Cosa mi resta»: l'app lo chiede una volta */
+/** Finiti senza «Cosa mi resta»: l'app lo chiede una volta */
 export const daConcludere = () => letti().filter((l) => !restaDi(l.id))

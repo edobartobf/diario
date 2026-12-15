@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
-import { RouterLink } from 'vue-router'
+import { RouterLink, useRouter } from 'vue-router'
 import { giornoLungo } from '../lib/formato'
-import { noteDi, restaDi } from '../lib/libri'
+import { finisci, inizia, noteDi, restaDi } from '../lib/libri'
 import { aperto } from '../lib/sessione'
 import type { Libro, Nota } from '../lib/tipi'
 import { stato } from '../lib/archivio'
@@ -42,6 +42,25 @@ async function chiediResta(voce: boolean) {
 onMounted(() => props.resta && void chiediResta(props.resta === 'voce'))
 watch(() => props.libro.id, () => (modoResta.value = false))
 const oggi = new Date().toISOString().slice(0, 10)
+
+// «L'ho finito» (e il suo rimedio): poi la pagina del libro chiede «Cosa ti resta?»
+const router = useRouter()
+const errore = ref('')
+async function cambiaStato() {
+  errore.value = ''
+  try {
+    if (props.libro.scaffale === 'sto-leggendo') {
+      if (!confirm(`Hai finito «${props.libro.titolo}»?`)) return
+      await finisci(props.libro.id)
+      await router.push(`/libri/${props.libro.id}`)
+    } else {
+      await inizia(props.libro)
+      await router.push({ path: '/libri', query: { l: props.libro.id } })
+    }
+  } catch (e) {
+    errore.value = e instanceof Error ? e.message : String(e)
+  }
+}
 </script>
 
 <template>
@@ -51,8 +70,10 @@ const oggi = new Date().toISOString().slice(0, 10)
       <p class="stato" :style="libro.scaffale === 'letto' ? 'color: var(--tenue)' : ''">{{ libro.scaffale === 'letto' ? `Letto a ${meseLetto}` : 'Sto leggendo' }}</p>
       <h1>{{ libro.titolo }}</h1>
       <p class="autore">{{ libro.autore }}</p>
+      <button class="semplice" style="padding-left: 0" @click="cambiaStato">{{ libro.scaffale === 'letto' ? 'Lo sto ancora leggendo' : "L'ho finito" }}</button>
     </div>
   </div>
+  <p v-if="errore" class="errore" role="alert" style="margin-top: 8px">{{ errore }}</p>
 
   <Sblocca v-if="!aperto" />
   <template v-else>

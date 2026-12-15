@@ -112,7 +112,7 @@ async function chiuso() {
 
   <section v-else style="margin-top: 22px">
     <h1 class="titolo">{{ scelto ? 'Un altro libro' : 'Che libro stai leggendo?' }}</h1>
-    <p class="tenue">Di solito arriva da solo da Goodreads. Altrimenti, dall'app Goodreads: Condividi → Diario. Oppure cercalo:</p>
+    <p class="tenue">Dall'app Goodreads: Condividi → Diario. Oppure cercalo qui:</p>
     <form style="display: flex; gap: 10px; margin-top: 14px" @submit.prevent="avviaRicerca">
       <label for="cerca-libro" class="nascosto-a-vista">Titolo o autore</label>
       <input id="cerca-libro" v-model="cerca" type="search" enterkeyhint="search" placeholder="Titolo o autore" autocomplete="off" required />

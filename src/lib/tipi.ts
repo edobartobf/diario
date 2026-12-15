@@ -77,7 +77,7 @@ export interface Libro {
   scaffale: 'sto-leggendo' | 'letto'
   /** AAAA-MM-GG */
   letto_il?: string
-  /** id del libro su Goodreads: serve ad abbinarlo al feed */
+  /** id del libro su Goodreads (se è arrivato da «Condividi»): evita doppioni */
   goodreads?: string
   copertina?: string
   aggiunto_il: string
