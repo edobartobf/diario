@@ -4,7 +4,6 @@ import { configurata } from './lib/impostazioni'
 export const router = createRouter({
   // Hash: GitHub Pages non sa servire index.html per percorsi come /diario/note/123
   history: createWebHashHistory(),
-  scrollBehavior: (_to, _from, salvata) => salvata ?? { top: 0 },
   routes: [
     { path: '/', redirect: '/libri' },
     { path: '/libri', component: () => import('./views/LibriView.vue') },

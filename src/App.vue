@@ -1,9 +1,13 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, watch } from 'vue'
-import { RouterView } from 'vue-router'
+import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { RouterView, useRouter } from 'vue-router'
 import { aggiorna, caricaLocale, stato } from './lib/archivio'
 import { configurata, impostazioni } from './lib/impostazioni'
 import { riprendi } from './lib/sessione'
+
+// la pagina scorre dentro <main>: cambiando schermata si riparte dall'alto
+const principale = ref<HTMLElement | null>(null)
+useRouter().afterEach(() => principale.value?.scrollTo({ top: 0 }))
 
 function aggiornaSeServe() {
   if (configurata.value && document.visibilityState === 'visible') void aggiorna()
@@ -37,7 +41,7 @@ watch(
 </script>
 
 <template>
-  <main class="app">
+  <main ref="principale" class="app">
     <RouterView />
   </main>
 </template>

@@ -105,8 +105,9 @@ async function chiuso() {
   </div>
 
   <template v-if="scelto && !cercando">
-    <PaginaLibro :key="scelto.id" :libro="scelto" />
-    <p style="margin-top: 18px"><button class="semplice" @click="cercando = true">Hai iniziato un altro libro?</button></p>
+    <PaginaLibro :key="scelto.id" :libro="scelto">
+      <p style="margin-top: 18px"><button class="semplice" @click="cercando = true">Hai iniziato un altro libro?</button></p>
+    </PaginaLibro>
   </template>
 
   <section v-else style="margin-top: 22px">

@@ -76,6 +76,8 @@ const oggi = new Date().toISOString().slice(0, 10)
     </template>
   </template>
 
+  <slot />
+
   <BarraScrivi
     ref="barra"
     :key="`${libro.id}-${modoResta}`"
