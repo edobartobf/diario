@@ -471,6 +471,12 @@ audio {
   color-scheme: dark;
 }
 
+.citazione {
+  border-left: 4px solid var(--verde);
+  padding-left: 10px;
+  font-style: italic;
+}
+
 /* --- liste --- */
 .sezione {
   padding: 6px 14px 6px;

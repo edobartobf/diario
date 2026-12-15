@@ -3,6 +3,8 @@ import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
 import { giornoLungo } from '../lib/formato'
 import { finisci, inizia, noteDi, restaDi } from '../lib/libri'
+import { leggiBloccoNote, righePdf, type BloccoNote } from '../lib/kindle'
+import ImportaKindle from './ImportaKindle.vue'
 import { aperto } from '../lib/sessione'
 import type { Libro, Nota } from '../lib/tipi'
 import { stato } from '../lib/archivio'
@@ -12,7 +14,7 @@ import NotaCard from './NotaCard.vue'
 import Sblocca from './Sblocca.vue'
 
 // Un libro: copertina, «Cosa mi resta» (se finito), le note dalla più recente, e la barra per scriverne o parlarne.
-const props = defineProps<{ libro: Libro; resta?: 'scrivi' | 'voce' }>()
+const props = defineProps<{ libro: Libro; resta?: 'scrivi' | 'voce'; messaggio?: string }>()
 
 const note = computed(() => noteDi(props.libro.id))
 const resta = computed(() => restaDi(props.libro.id))
@@ -42,6 +44,27 @@ async function chiediResta(voce: boolean) {
 onMounted(() => props.resta && void chiediResta(props.resta === 'voce'))
 watch(() => props.libro.id, () => (modoResta.value = false))
 const oggi = new Date().toISOString().slice(0, 10)
+
+// sottolineature del Kindle scelte dal telefono (oltre che da «Condividi»)
+const kindle = ref<BloccoNote | null>(null)
+const esito = ref(props.messaggio ?? '')
+async function sceltaPdf(ev: Event) {
+  const input = ev.target as HTMLInputElement
+  const f = input.files?.[0]
+  input.value = ''
+  if (!f) return
+  errore.value = ''
+  try {
+    kindle.value = leggiBloccoNote(await righePdf(f))
+    if (!kindle.value) errore.value = 'Questo PDF non sembra il blocco note di un libro del Kindle.'
+  } catch {
+    errore.value = 'Non riesco a leggere questo PDF.'
+  }
+}
+function importato(_libro: string, messaggio: string) {
+  kindle.value = null
+  esito.value = messaggio
+}
 
 // «L'ho finito» (e il suo rimedio): poi la pagina del libro chiede «Cosa ti resta?»
 const router = useRouter()
@@ -74,6 +97,8 @@ async function cambiaStato() {
     </div>
   </div>
   <p v-if="errore" class="errore" role="alert" style="margin-top: 8px">{{ errore }}</p>
+  <p v-if="esito" class="fatto" role="status" style="margin-top: 12px">{{ esito }}</p>
+  <ImportaKindle v-if="kindle" :blocco="kindle" :libro="libro.id" @fatto="importato" @annulla="kindle = null" />
 
   <Sblocca v-if="!aperto" />
   <template v-else>
@@ -98,6 +123,10 @@ async function cambiaStato() {
   </template>
 
   <slot />
+  <p v-if="aperto" style="margin-top: 6px">
+    <label class="semplice" for="pdf-kindle" style="display: inline; font-weight: 600; color: var(--tenue); text-decoration: underline; cursor: pointer">Importa le sottolineature dal Kindle</label>
+    <input id="pdf-kindle" class="nascosto-a-vista" type="file" accept="application/pdf,.pdf" @change="sceltaPdf" />
+  </p>
 
   <BarraScrivi
     ref="barra"

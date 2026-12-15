@@ -14,5 +14,5 @@ const resta = computed(() => (route.query.resta === 'voce' ? 'voce' : route.quer
     <RouterLink :to="libro?.scaffale === 'letto' ? '/letti' : '/libri'" class="indietro">‹ {{ libro?.scaffale === 'letto' ? 'Hai letto' : 'Sto leggendo' }}</RouterLink>
   </header>
   <p v-if="!libro" class="vuoto">Libro non trovato.</p>
-  <PaginaLibro v-else :key="libro.id" :libro="libro" :resta="resta" />
+  <PaginaLibro v-else :key="libro.id" :libro="libro" :resta="resta" :messaggio="typeof route.query.msg === 'string' ? route.query.msg : undefined" />
 </template>

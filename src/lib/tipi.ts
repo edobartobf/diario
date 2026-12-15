@@ -20,6 +20,8 @@ export interface Nota {
   libro?: string
   /** "Cosa mi resta": il parere finale sul libro (ne vale l'ultima) */
   conclusiva?: boolean
+  /** frase sottolineata nel libro (dal Kindle), non un mio pensiero */
+  citazione?: boolean
   tag: string[]
   /** i tag sono stati rivisti a mano: quelli proposti da Haiku non si aggiungono più */
   tag_rivisti?: boolean

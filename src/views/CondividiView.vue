@@ -2,6 +2,8 @@
 import { onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import BarraScrivi from '../components/BarraScrivi.vue'
+import ImportaKindle from '../components/ImportaKindle.vue'
+import { leggiBloccoNote, righePdf, type BloccoNote } from '../lib/kindle'
 import { eliminaCondiviso, leggiCondiviso, libroGoodreads, separaLink } from '../lib/condivisi'
 import { copertinaDi, inizia } from '../lib/libri'
 import type { Vocale } from '../lib/registratore'
@@ -13,6 +15,7 @@ const id = String(route.params.id)
 const iniziale = ref<{ testo: string; link: string; foto: Blob[]; vocale: Vocale | null } | null>(null)
 const errore = ref('')
 const libro = ref('')
+const kindle = ref<BloccoNote | null>(null)
 
 onMounted(async () => {
   const c = await leggiCondiviso(id)
@@ -30,6 +33,16 @@ onMounted(async () => {
     }
     return
   }
+  const pdf = c.file.find((f) => f.tipo === 'application/pdf' || f.nome.toLowerCase().endsWith('.pdf'))
+  if (pdf) {
+    try {
+      kindle.value = leggiBloccoNote(await righePdf(new Blob([pdf.dati])))
+      if (!kindle.value) errore.value = 'Questo PDF non sembra il blocco note di un libro del Kindle.'
+    } catch {
+      errore.value = 'Non riesco a leggere questo PDF.'
+    }
+    return
+  }
   const audio = c.file.find((f) => f.tipo.startsWith('audio/'))
   iniziale.value = {
     testo,
@@ -44,12 +57,17 @@ async function fatto() {
   await eliminaCondiviso(id)
   router.replace('/diario')
 }
+async function importato(libroId: string, messaggio: string) {
+  await eliminaCondiviso(id)
+  router.replace({ path: `/libri/${libroId}`, query: { msg: messaggio } })
+}
 </script>
 
 <template>
   <header class="testata"><button class="semplice" style="text-decoration: none; font-weight: 800" @click="fatto">‹ Lascia perdere</button></header>
   <p v-if="libro && !errore" class="vuoto">Comincio «{{ libro }}»…</p>
   <p v-if="errore" class="errore" role="alert" style="margin-top: 16px">{{ errore }}</p>
+  <ImportaKindle v-if="kindle" :blocco="kindle" @fatto="importato" @annulla="fatto" />
   <template v-if="iniziale">
     <h1 class="titolo">Nel diario</h1>
     <p class="tenue">Aggiungi due parole se vuoi, poi salva.</p>

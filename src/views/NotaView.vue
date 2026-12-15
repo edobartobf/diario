@@ -79,7 +79,7 @@ const cancella = () =>
   <p v-else-if="!nota" class="vuoto">Nota non trovata (forse non è ancora arrivata).</p>
   <template v-else>
     <h1 class="giorno grande" style="margin-top: 10px">
-      {{ giornoLungo(nota.giorno) }} <span class="tenue" style="font-size: 15px; font-weight: 600">{{ ora(nota.creata_il) }}</span>
+      {{ giornoLungo(nota.giorno) }} <span class="tenue" style="font-size: 15px; font-weight: 600">{{ nota.citazione ? 'dal Kindle' : ora(nota.creata_il) }}</span>
     </h1>
     <div v-if="libro" class="chips" style="margin: 0 0 12px">
       <RouterLink :to="`/libri/${libro.id}`" class="chip">
@@ -102,7 +102,14 @@ const cancella = () =>
         <button type="submit" class="verde" style="flex: 1" :disabled="lavoro">Salva</button>
       </div>
     </form>
-    <p v-else-if="testo" style="font-size: 17px; line-height: 1.6; font-weight: 500; margin-top: 16px; white-space: pre-wrap; overflow-wrap: anywhere" @click="modificaInizia">{{ testo }}</p>
+    <p
+      v-else-if="testo"
+      :class="{ citazione: nota.citazione }"
+      style="font-size: 17px; line-height: 1.6; font-weight: 500; margin-top: 16px; white-space: pre-wrap; overflow-wrap: anywhere"
+      @click="modificaInizia"
+    >
+      {{ testo }}
+    </p>
     <p v-else-if="stato.inElaborazione.includes(nota.id)" class="tenue" style="margin-top: 16px">Sto trascrivendo il vocale: il testo arriva tra poco.</p>
     <p v-if="nota.link" style="margin-top: 10px; overflow-wrap: anywhere"><a :href="nota.link" target="_blank" rel="noopener">{{ nota.link }}</a></p>
     <p v-if="el?.errore" class="tenue" style="margin-top: 10px; font-size: 14px">{{ el.errore }}</p>

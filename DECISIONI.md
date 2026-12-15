@@ -17,6 +17,11 @@ Lo stato delle letture resta su Goodreads: qui non si segna niente due volte.
 - **Cosa mi resta**: per ogni libro finito, il parere finale (scritto o detto), che si rilegge al posto di tutte le
   note. È una nota con `conclusiva: true`; vale l'ultima. Quando un libro risulta finito e ha delle note, l'app lo
   chiede una volta («Dimmelo» / «Più tardi»).
+- **Sottolineature del Kindle** (legge sull'e-reader): dall'app Kindle, libro → Note e sottolineature → Esporta, si
+  ottiene il PDF «Blocco note». Si condivide al Diario (anche dall'allegato della mail) o si sceglie dalla pagina del
+  libro («Importa le sottolineature dal Kindle»). Lo legge il telefono con pdf.js (scaricato solo quando serve, non
+  all'installazione): le frasi diventano note `citazione: true` sul libro, le note del Kindle note normali. L'id viene
+  dal testo, quindi riesportare lo stesso libro non crea doppioni. Niente AI.
 - **Hai letto**: solo i libri finiti su cui ho scritto qualcosa, ognuno con il suo «Cosa mi resta».
 - **Diario**: tutte le note per giorno (anche quelle sui libri, con la copertina piccola), ricerca per parole, libro o
   `#tema`. I temi sono le `#parole` scritte più fino a 3 proposti da Haiku; si tolgono e aggiungono a mano nella nota.
@@ -73,7 +78,7 @@ Lo stato delle letture resta su Goodreads: qui non si segna niente due volte.
 
 ## Formato dei dati (tutti cifrati, tranne libri.json, chiavi.json e coda/)
 Tipi in `src/lib/tipi.ts`.
-- `note/<id>.bin`: `{id, creata_il, giorno, testo, media: [{percorso, tipo: audio|foto, mime, durata}], libro, conclusiva, tag, tag_rivisti, link, origine}`
+- `note/<id>.bin`: `{id, creata_il, giorno, testo, media: [{percorso, tipo: audio|foto, mime, durata}], libro, conclusiva, citazione, tag, tag_rivisti, link, origine}`
 - `elementi/<id>.bin`: `{id, lista: da_fare|obiettivi|regali, testo, fatto, fatto_il, scadenza, per_chi, origine, creato_il}`
 - `elaborazioni/<id nota>.bin`: `{nota, elaborata_il, trascrizione, testo_pulito, tag, proposte: [{tipo: da_fare|obiettivo|regalo, testo, per_chi, scadenza, stato}], errore}`
 - `media/<id>.bin`: l'allegato cifrato (vocale webm/opus a 32 kbit/s, ~240 KB al minuto; foto JPEG ridotte a 2000 px).

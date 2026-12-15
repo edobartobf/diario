@@ -42,12 +42,14 @@ export default defineConfig({
             title: 'title',
             text: 'text',
             url: 'url',
-            files: [{ name: 'file', accept: ['image/*', 'audio/*'] }],
+            files: [{ name: 'file', accept: ['image/*', 'audio/*', 'application/pdf', '.pdf'] }],
           },
         },
       },
       injectManifest: {
         globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
+        // pdf.js (1,7 MB) serve solo per importare dal Kindle: si scarica quando serve, non all'installazione
+        globIgnores: ['**/pdf*.js', '**/pdf*.mjs'],
       },
       devOptions: { enabled: false },
     }),

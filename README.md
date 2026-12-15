@@ -1,6 +1,6 @@
 # Diario
 
-Note sui libri che sto leggendo (e un diario), come app installabile (PWA): pensieri scritti, vocali, foto delle pagine,
+Note sui libri che sto leggendo (e un diario), come app installabile (PWA): pensieri scritti, vocali, foto delle pagine, frasi sottolineate sul Kindle,
 e per ogni libro finito «Cosa mi resta». Il libro nuovo arriva con «Condividi → Diario» dall'app Goodreads. Una GitHub Action trascrive i vocali con
 Whisper e Claude Haiku ripulisce il testo e propone voci per le liste. Tutto è cifrato: su GitHub ci sono solo file illeggibili.
 

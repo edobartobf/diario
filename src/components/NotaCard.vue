@@ -37,11 +37,11 @@ async function aggiungiProposta(indice: number) {
     <RouterLink :to="`/note/${nota.id}`" style="display: block; text-decoration: none">
       <div class="meta">
         <span v-for="v in vocali" :key="v.percorso" class="chip">▸ {{ durata(v.durata ?? 0) }}</span>
-        <span>{{ ora(nota.creata_il) }}</span>
+        <span>{{ nota.citazione ? 'dal Kindle' : ora(nota.creata_il) }}</span>
         <span v-if="foto">· {{ foto === 1 ? 'una foto' : `${foto} foto` }}</span>
         <span v-if="vocali.length && stato.inElaborazione.includes(nota.id)">· trascrivo…</span>
       </div>
-      <p v-if="testo" class="testo">{{ testo }}</p>
+      <p v-if="testo" class="testo" :class="{ citazione: nota.citazione }">{{ testo }}</p>
       <p v-else-if="vocali.length" class="tenue">Vocale non ancora trascritto</p>
     </RouterLink>
     <div v-if="libro || tag.length" class="chips">
